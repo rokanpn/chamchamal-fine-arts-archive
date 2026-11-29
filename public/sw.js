@@ -1,61 +1,58 @@
 // ============================================================
-// Chamchamal Fine Arts Archive — Service Worker v6
-// Strategy: NetworkFirst for all application code, chunks & data.
-// CacheFirst only for font binaries.
-// Automatically evicts all stale caches on activation.
+// Chamchamal Fine Arts Archive — Service Worker v7
+// Strategy: CacheFirst for static shell/icons/fonts,
+//           NetworkFirst for pages & media (excluding /api/*).
 // ============================================================
 
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_NAME = `chamchamal-fine-arts-cache-${CACHE_VERSION}`;
 
-// Only pre-cache the app shell manifest — NOT data pages.
-// Pages with dynamic data must always go to network first.
 const PRECACHE_URLS = [
-  '/manifest.webmanifest',
+  '/manifest.json',
+  '/logo.png',
+  '/icons/icon-192x192.png',
+  '/icons/icon-512x512.png',
+  '/icons/apple-touch-icon.png',
 ];
 
-// ── Install: pre-cache minimal shell ────────────────────────
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS);
-    }).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(() => self.skipWaiting()),
   );
 });
 
-// ── Activate: delete ALL stale caches immediately ───────────
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => {
-            console.log('[SW] Deleting stale cache:', name);
-            return caches.delete(name);
-          })
-      );
-    }).then(() => {
-      console.log('[SW] Activated cache:', CACHE_NAME);
-      // Take control of all open clients immediately
-      return self.clients.claim();
-    })
+    caches
+      .keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((name) => name !== CACHE_NAME)
+            .map((name) => caches.delete(name)),
+        ),
+      )
+      .then(() => self.clients.claim()),
   );
 });
 
-// ── Fetch: route-based caching strategy ─────────────────────
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // Ignore non-GET requests (POST, PUT, DELETE — Supabase writes)
   if (request.method !== 'GET') return;
-
-  // Ignore chrome-extension and non-http requests
   if (!url.protocol.startsWith('http')) return;
 
-  // ── STRATEGY 1: CacheFirst — Fonts Only ──
+  // Never cache authenticated or dynamic API endpoints in SW
+  if (url.pathname.startsWith('/api/')) return;
+
+  // CacheFirst for immutable Next static chunks, fonts, and PWA icons
   if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/') ||
     url.pathname.endsWith('.woff2') ||
     url.pathname.endsWith('.woff')
   ) {
@@ -63,13 +60,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // ── STRATEGY 2: NetworkFirst — Everything else (chunks, HTML, textures, GLB, API) ──
-  // The user ALWAYS sees the freshest code and 3D assets when online.
-  // Falls back to cache only when completely offline.
+  // NetworkFirst for pages and dynamic assets
   event.respondWith(networkFirst(request));
 });
 
-// ── CacheFirst helper ────────────────────────────────────────
 async function cacheFirst(request) {
   const cached = await caches.match(request);
   if (cached) return cached;
@@ -80,32 +74,26 @@ async function cacheFirst(request) {
       cache.put(request, networkResponse.clone());
     }
     return networkResponse;
-  } catch (_) {
-    // Offline and not cached — return empty response
+  } catch {
     return new Response('', { status: 408, statusText: 'Offline' });
   }
 }
 
-// ── NetworkFirst helper ──────────────────────────────────────
 async function networkFirst(request) {
   try {
-    // Always try the network first
     const networkResponse = await fetch(request);
-    if (networkResponse && networkResponse.status === 200) {
-      // Update the cache with the fresh response
+    if (
+      networkResponse &&
+      networkResponse.status === 200 &&
+      networkResponse.type !== 'opaque'
+    ) {
       const cache = await caches.open(CACHE_NAME);
-      // Only cache same-origin responses (not Supabase API responses
-      // which may have CORS-opaque status). We use 'no-cors' check.
-      if (networkResponse.type !== 'opaque') {
-        cache.put(request, networkResponse.clone());
-      }
+      cache.put(request, networkResponse.clone());
     }
     return networkResponse;
-  } catch (_) {
-    // Network failed (offline) — try the cache as fallback
+  } catch {
     const cached = await caches.match(request);
     if (cached) return cached;
-    // Last resort: return the cached root page for navigation requests
     if (request.mode === 'navigate') {
       const rootCache = await caches.match('/');
       if (rootCache) return rootCache;

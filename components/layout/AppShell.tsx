@@ -1,13 +1,13 @@
 'use client';
 
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Navbar } from './Navbar';
 import { BottomNav } from './BottomNav';
 import { AmbientBackground } from '../ui/AmbientBackground';
 import { ServiceWorkerRegister } from '../pwa/ServiceWorkerRegister';
 import { OfflineBanner } from '../pwa/OfflineBanner';
-import { InstallPrompt } from '../pwa/InstallPrompt';
+import { PWAInstallModal } from '../pwa/PWAInstallModal';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface AppShellProps {
@@ -21,6 +21,30 @@ export function AppShell({ children }: AppShellProps) {
   const isAdmin = pathname?.startsWith('/admin');
   const hidePublicChrome = isVirtualTour || isAdmin;
 
+  // Defer heavy background animations while the intro splash video is playing
+  const [splashFinished, setSplashFinished] = useState(pathname !== '/');
+
+  useEffect(() => {
+    if (pathname !== '/') {
+      setSplashFinished(true);
+      return;
+    }
+
+    try {
+      const seen = sessionStorage.getItem('chamchamal_splash_seen_v1') === '1';
+      if (seen) {
+        setSplashFinished(true);
+        return;
+      }
+    } catch {
+      // ignore
+    }
+
+    const onComplete = () => setSplashFinished(true);
+    window.addEventListener('chamchamal:splash-complete', onComplete);
+    return () => window.removeEventListener('chamchamal:splash-complete', onComplete);
+  }, [pathname]);
+
   return (
     <div
       className={`relative min-h-screen w-full max-w-full overflow-x-hidden flex flex-col selection:bg-indigo-500/20 selection:text-indigo-900 dark:selection:bg-indigo-400/30 dark:selection:text-indigo-100 transition-colors duration-300 ${
@@ -29,8 +53,8 @@ export function AppShell({ children }: AppShellProps) {
           : 'bg-transparent text-parchment'
       }`}
     >
-      {/* Living Theme-Aware GPU-Accelerated Ambient Background (Disabled on Virtual Tour & Admin for max speed) */}
-      {!hidePublicChrome && <AmbientBackground />}
+      {/* Living Theme-Aware GPU-Accelerated Ambient Background (Deferred until splash finishes; disabled on Virtual Tour & Admin) */}
+      {!hidePublicChrome && splashFinished && <AmbientBackground />}
 
       {/* Main UI Shell Layer */}
       <div className="relative z-10 flex-1 flex flex-col w-full max-w-full overflow-x-hidden">
@@ -54,12 +78,12 @@ export function AppShell({ children }: AppShellProps) {
           {children}
         </main>
 
-        {/* Floating PWA Install Bottom Prompt (Hidden on 3D Virtual Tour & Admin) */}
-        {!hidePublicChrome && <InstallPrompt />}
+        {/* Aqua/Cyan PWA Install Modal (Hidden on 3D Virtual Tour & Admin) */}
+        {!hidePublicChrome && <PWAInstallModal />}
 
         {/* Refined Museum Curatorial Footer (Hidden on 3D Virtual Tour & Admin) */}
         {!hidePublicChrome && (
-          <footer className="relative z-20 border-t border-white/60 dark:border-white/10 bg-white/50 dark:bg-[#0D1126]/60 backdrop-blur-2xl mt-auto py-8 pb-24 md:pb-8 px-4 sm:px-8 print:hidden shadow-[0_-8px_30px_rgba(99,102,241,0.06)] dark:shadow-none">
+          <footer className="relative z-20 border-t border-white/60 dark:border-white/10 bg-white/65 md:bg-white/50 dark:bg-[#0D1126]/80 md:dark:bg-[#0D1126]/60 backdrop-blur-sm md:backdrop-blur-2xl mt-auto py-8 pb-24 md:pb-8 px-4 sm:px-8 print:hidden shadow-[0_-8px_30px_rgba(99,102,241,0.06)] dark:shadow-none">
             <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600 dark:text-museum-secondary">
               <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-start">
                 <span className="font-semibold text-slate-900 dark:text-parchment">

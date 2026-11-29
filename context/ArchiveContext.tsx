@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  ReactNode,
+} from 'react';
 import { Artwork, ARTWORKS_DATA } from '@/data/artworks';
 import { StudentArtist, STUDENTS_DATA } from '@/data/students';
 import { AtelierTool, TOOLS_DATA } from '@/data/tools';
@@ -592,7 +600,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   };
 
   // ── Auth Handlers ──────────────────────────────────────────────────
-  const login = async (
+  const login = useCallback(async (
     email: string,
     password: string,
   ): Promise<{ ok: boolean; error?: string }> => {
@@ -624,9 +632,9 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         error: 'نەتوانرا پەیوەندی بە سێرڤەرەوە بکرێت.',
       };
     }
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await fetch('/api/admin/logout', { method: 'POST' });
     } catch {
@@ -634,7 +642,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     }
     setIsAuthenticated(false);
     setCurator(null);
-  };
+  }, []);
 
   // ── Settings Handlers ──────────────────────────────────────────────
   const updateGallerySettings = (newSettings: Partial<GallerySettings>) => {
@@ -694,42 +702,58 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const contextValue = useMemo<ArchiveContextType>(
+    () => ({
+      artworks,
+      students,
+      tools,
+      faculty,
+      collaborators,
+      gallerySettings,
+      updateGallerySettings,
+      departmentsConfig,
+      updateDepartmentConfig,
+      resetDepartmentConfig,
+      addArtwork,
+      updateArtwork,
+      deleteArtwork,
+      toggle3DStatus,
+      addTool,
+      updateTool,
+      deleteTool,
+      addStudent,
+      updateStudent,
+      deleteStudent,
+      addFaculty,
+      updateFaculty,
+      deleteFaculty,
+      addCollaborator,
+      updateCollaborator,
+      deleteCollaborator,
+      isAuthenticated,
+      curator,
+      login,
+      logout,
+      isHydrated,
+    }),
+    // Handlers only use stable React state setters; re-memoize when state slices change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      artworks,
+      students,
+      tools,
+      faculty,
+      collaborators,
+      gallerySettings,
+      departmentsConfig,
+      isAuthenticated,
+      curator,
+      isHydrated,
+    ],
+  );
+
   return (
-    <ArchiveContext.Provider
-      value={{
-        artworks,
-        students,
-        tools,
-        faculty,
-        collaborators,
-        gallerySettings,
-        updateGallerySettings,
-        departmentsConfig,
-        updateDepartmentConfig,
-        resetDepartmentConfig,
-        addArtwork,
-        updateArtwork,
-        deleteArtwork,
-        toggle3DStatus,
-        addTool,
-        updateTool,
-        deleteTool,
-        addStudent,
-        updateStudent,
-        deleteStudent,
-        addFaculty,
-        updateFaculty,
-        deleteFaculty,
-        addCollaborator,
-        updateCollaborator,
-        deleteCollaborator,
-        isAuthenticated,
-        curator,
-        login,
-        logout,
-        isHydrated,
-      }}
-    >
+    <ArchiveContext.Provider value={contextValue}>
       {children}
     </ArchiveContext.Provider>
   );

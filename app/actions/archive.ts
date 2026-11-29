@@ -664,8 +664,166 @@ export async function saveGallerySettingsAction(
 }
 
 // ─────────────────────────────────────────────────────────────
-// SERVER-SIDE INITIAL DATA LOADER
+// SERVER-SIDE INITIAL DATA LOADER & PAGINATION
 // ─────────────────────────────────────────────────────────────
+
+const FALLBACK_ARTWORK_IMAGE =
+  'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80';
+
+function mapRowToArtwork(row: any): Artwork {
+  const rawW = row.width_cm != null ? Number(row.width_cm) : undefined;
+  const rawH = row.height_cm != null ? Number(row.height_cm) : undefined;
+  const parsedDims = parseArtworkDimensions(
+    row.dimensions,
+    rawW,
+    rawH,
+    row.aspectRatio,
+  );
+  const finalWidthCm = rawW ?? parsedDims.widthCm;
+  const finalHeightCm = rawH ?? parsedDims.heightCm;
+
+  const rawDept = row.department || row.category;
+  const normalizedDept =
+    rawDept === 'sculpture' || rawDept === 'ceramics' ? rawDept : 'painting';
+
+  return {
+    id: String(row.id),
+    slug: row.slug || String(row.id),
+    title: parseLocalizedString(row.title, 'Archival Artwork'),
+    artist: parseLocalizedString(row.artist, 'Institute Artist'),
+    artistId: row.artistId || 'faculty-collection',
+    artistBio: parseLocalizedString(
+      row.artistBio,
+      'Alumnus of Chamchamal Fine Arts Institute',
+    ),
+    artistGraduationYear: Number(row.artistGraduationYear) || 2022,
+    category: row.category || normalizedDept,
+    categoryLabel: parseLocalizedString(
+      row.categoryLabel,
+      normalizedDept === 'sculpture'
+        ? 'Sculpture'
+        : normalizedDept === 'ceramics'
+        ? 'Ceramics'
+        : 'Painting',
+    ),
+    department: normalizedDept,
+    departmentLabel: parseLocalizedString(row.departmentLabel, 'Fine Arts'),
+    medium: parseLocalizedString(row.medium, 'Mixed Atelier Media'),
+    year: Number(row.year) || 2026,
+    dimensions: row.dimensions || `${finalWidthCm} × ${finalHeightCm} cm`,
+    width_cm: finalWidthCm,
+    height_cm: finalHeightCm,
+    imageUrl: row.imageUrl || row.thumbnailUrl || FALLBACK_ARTWORK_IMAGE,
+    thumbnailUrl: row.thumbnailUrl || row.imageUrl || FALLBACK_ARTWORK_IMAGE,
+    aspectRatio: row.aspectRatio || 'portrait',
+    has3DModel: Boolean(row.has3DModel || row.modelUrl),
+    hasPedestal: row.hasPedestal !== false,
+    modelScale: Number(row.modelScale) || 1.0,
+    modelUrl: row.modelUrl || undefined,
+    modelVertices: row.modelVertices || undefined,
+    modelPolygons: row.modelPolygons || undefined,
+    featured: Boolean(row.featured),
+    description: parseLocalizedString(row.description, ''),
+    curatorialEssay: row.curatorialEssay
+      ? parseLocalizedString(row.curatorialEssay, '')
+      : undefined,
+    audioUrl: row.audioUrl || undefined,
+    audioDurationSeconds: Number(row.audioDurationSeconds) || undefined,
+    videoUrl: row.videoUrl || undefined,
+    videoTitle: row.videoTitle
+      ? parseLocalizedString(row.videoTitle, '')
+      : undefined,
+    curatorialPdfUrl: row.curatorialPdfUrl || undefined,
+    curatorialPdfFileName: row.curatorialPdfFileName || undefined,
+    locationInInstitute: parseLocalizedString(
+      row.locationInInstitute,
+      'Main Gallery Hall',
+    ),
+    provenancePedestal: row.provenancePedestal || 'GALLERY-PEDESTAL-1',
+    physicalPlaqueCode: row.physicalPlaqueCode || `CFA-${row.year || 2026}-01`,
+    atelierTools: [],
+    toolSlugs: parseJsonArray<string>(row.toolSlugs, []),
+  };
+}
+
+export interface PaginatedArtworksResult {
+  artworks: Artwork[];
+  total: number;
+  hasMore: boolean;
+  limit: number;
+  offset: number;
+}
+
+export async function fetchPaginatedArtworksAction(params: {
+  limit?: number;
+  offset?: number;
+  department?: string;
+  search?: string;
+} = {}): Promise<PaginatedArtworksResult> {
+  const limit = Math.min(60, Math.max(1, Number(params.limit) || 24));
+  const offset = Math.max(0, Number(params.offset) || 0);
+  const department = (params.department || 'all').toLowerCase().trim();
+  const search = (params.search || '').trim();
+
+  if (!isDatabaseConfigured()) {
+    return { artworks: [], total: 0, hasMore: false, limit, offset };
+  }
+
+  try {
+    const conditions: string[] = [];
+    const values: unknown[] = [];
+
+    if (department && department !== 'all') {
+      values.push(department);
+      conditions.push(`(LOWER(department) = $${values.length} OR LOWER(category) = $${values.length})`);
+    }
+
+    if (search) {
+      values.push(`%${search}%`);
+      const p = `$${values.length}`;
+      conditions.push(
+        `(title::text ILIKE ${p} OR artist::text ILIKE ${p} OR "departmentLabel"::text ILIKE ${p})`,
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const limitParamIdx = values.length + 1;
+    const offsetParamIdx = values.length + 2;
+
+    const [rows, countRows] = await Promise.all([
+      dbQuery<any>(
+        `SELECT id, slug, title, artist, "artistId", "artistGraduationYear",
+                category, "categoryLabel", department, "departmentLabel",
+                medium, year, dimensions, width_cm, height_cm, "aspectRatio",
+                "thumbnailUrl", "imageUrl", "has3DModel", "hasPedestal",
+                "modelScale", "modelUrl", featured, "locationInInstitute",
+                "physicalPlaqueCode"
+         FROM artworks
+         ${whereClause}
+         ORDER BY created_at DESC
+         LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx}`,
+        [...values, limit, offset],
+      ),
+      dbQuery<{ total: number }>(
+        `SELECT COUNT(*)::int AS total FROM artworks ${whereClause}`,
+        values,
+      ),
+    ]);
+
+    const total = Number(countRows[0]?.total) || 0;
+    const artworks = rows.map(mapRowToArtwork);
+    return {
+      artworks,
+      total,
+      hasMore: offset + artworks.length < total,
+      limit,
+      offset,
+    };
+  } catch (err) {
+    console.warn('[fetchPaginatedArtworksAction] Database notice:', err);
+    return { artworks: [], total: 0, hasMore: false, limit, offset };
+  }
+}
 
 export interface LiveArchiveData {
   artworks: Artwork[] | null;
@@ -704,87 +862,7 @@ export async function fetchLiveArchiveDataAction(): Promise<LiveArchiveData> {
       ]);
 
     if (artData.length > 0) {
-      result.artworks = artData.map((row: any) => {
-        const rawW = row.width_cm != null ? Number(row.width_cm) : undefined;
-        const rawH = row.height_cm != null ? Number(row.height_cm) : undefined;
-        const parsedDims = parseArtworkDimensions(
-          row.dimensions,
-          rawW,
-          rawH,
-          row.aspectRatio,
-        );
-        const finalWidthCm = rawW ?? parsedDims.widthCm;
-        const finalHeightCm = rawH ?? parsedDims.heightCm;
-
-        const rawDept = row.department || row.category;
-        const normalizedDept =
-          rawDept === 'sculpture' || rawDept === 'ceramics' ? rawDept : 'painting';
-
-        return {
-          id: String(row.id),
-          slug: row.slug || String(row.id),
-          title: parseLocalizedString(row.title, 'Archival Artwork'),
-          artist: parseLocalizedString(row.artist, 'Institute Artist'),
-          artistId: row.artistId || 'faculty-collection',
-          artistBio: parseLocalizedString(
-            row.artistBio,
-            'Alumnus of Chamchamal Fine Arts Institute',
-          ),
-          artistGraduationYear: Number(row.artistGraduationYear) || 2022,
-          category: row.category || normalizedDept,
-          categoryLabel: parseLocalizedString(
-            row.categoryLabel,
-            normalizedDept === 'sculpture'
-              ? 'Sculpture'
-              : normalizedDept === 'ceramics'
-              ? 'Ceramics'
-              : 'Painting',
-          ),
-          department: normalizedDept,
-          departmentLabel: parseLocalizedString(row.departmentLabel, 'Fine Arts'),
-          medium: parseLocalizedString(row.medium, 'Mixed Atelier Media'),
-          year: Number(row.year) || 2026,
-          dimensions: row.dimensions || `${finalWidthCm} × ${finalHeightCm} cm`,
-          width_cm: finalWidthCm,
-          height_cm: finalHeightCm,
-          imageUrl:
-            row.imageUrl ||
-            row.thumbnailUrl ||
-            'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
-          thumbnailUrl:
-            row.thumbnailUrl ||
-            row.imageUrl ||
-            'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
-          aspectRatio: row.aspectRatio || 'portrait',
-          has3DModel: Boolean(row.has3DModel || row.modelUrl),
-          hasPedestal: row.hasPedestal !== false,
-          modelScale: Number(row.modelScale) || 1.0,
-          modelUrl: row.modelUrl || undefined,
-          modelVertices: row.modelVertices || undefined,
-          modelPolygons: row.modelPolygons || undefined,
-          featured: Boolean(row.featured),
-          description: parseLocalizedString(row.description, ''),
-          curatorialEssay: row.curatorialEssay
-            ? parseLocalizedString(row.curatorialEssay, '')
-            : undefined,
-          audioUrl: row.audioUrl || undefined,
-          audioDurationSeconds: Number(row.audioDurationSeconds) || undefined,
-          videoUrl: row.videoUrl || undefined,
-          videoTitle: row.videoTitle
-            ? parseLocalizedString(row.videoTitle, '')
-            : undefined,
-          curatorialPdfUrl: row.curatorialPdfUrl || undefined,
-          curatorialPdfFileName: row.curatorialPdfFileName || undefined,
-          locationInInstitute: parseLocalizedString(
-            row.locationInInstitute,
-            'Main Gallery Hall',
-          ),
-          provenancePedestal: row.provenancePedestal || 'GALLERY-PEDESTAL-1',
-          physicalPlaqueCode: row.physicalPlaqueCode || `CFA-${row.year || 2026}-01`,
-          atelierTools: [],
-          toolSlugs: parseJsonArray<string>(row.toolSlugs, []),
-        };
-      });
+      result.artworks = artData.map(mapRowToArtwork);
     }
 
     if (toolData.length > 0) {

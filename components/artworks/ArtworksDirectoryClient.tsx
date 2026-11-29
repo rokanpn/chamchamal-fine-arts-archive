@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { Artwork, ArtworkCategory, CATEGORIES, getArtworkDepartment, getArtworkDepartmentLabel } from '@/data/artworks';
+import { Artwork, getArtworkDepartment, getArtworkDepartmentLabel } from '@/data/artworks';
 import { ArtCard } from '@/components/ui/ArtCard';
 import { 
   ArrowLeft, 
@@ -16,18 +16,28 @@ import {
   Box, 
   Layers, 
   Search,
-  Filter
+  Filter,
+  Loader2,
 } from 'lucide-react';
+
+const PAGE_SIZE = 24;
 
 export function ArtworksDirectoryClient() {
   const { artworks } = useArchive();
-  const { t, locale, isRTL } = useLanguage();
+  const { locale, isRTL } = useLanguage();
   const searchParams = useSearchParams();
 
   // Selected department filter from query param: ?dept=painting | sculpture | ceramics
   const initialDept = searchParams?.get('dept')?.toLowerCase() || 'all';
   const [selectedDept, setSelectedDept] = useState<string>(initialDept);
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+
+  // Server-paginated state from /api/archive/artworks (LIMIT 24 OFFSET ...)
+  const [serverArtworks, setServerArtworks] = useState<Artwork[] | null>(null);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [serverHasMore, setServerHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   // Sync if query param changes
   useEffect(() => {
@@ -36,6 +46,91 @@ export function ArtworksDirectoryClient() {
       if (q) setSelectedDept(q);
     }
   }, [searchParams]);
+
+  // Reset visible count and fetch first page whenever filters change
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+    let cancelled = false;
+    const normalizedDept =
+      selectedDept === 'shewakari' || selectedDept === 'شێوەکاری'
+        ? 'painting'
+        : selectedDept === 'پەیکەرسازی'
+        ? 'sculpture'
+        : selectedDept === 'سیرامیک'
+        ? 'ceramics'
+        : selectedDept;
+
+    const timer = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams({
+          limit: String(PAGE_SIZE),
+          offset: '0',
+          dept: normalizedDept,
+          q: searchQuery.trim(),
+        });
+        const res = await fetch(`/api/archive/artworks?${qs.toString()}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.artworks) && data.total > 0) {
+          setServerArtworks(data.artworks);
+          setServerTotal(Number(data.total) || data.artworks.length);
+          setServerHasMore(Boolean(data.hasMore));
+        } else if (!cancelled) {
+          setServerArtworks(null);
+          setServerTotal(0);
+          setServerHasMore(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setServerArtworks(null);
+        }
+      }
+    }, searchQuery ? 180 : 0);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [selectedDept, searchQuery]);
+
+  const handleLoadMore = useCallback(async () => {
+    if (serverArtworks && serverHasMore) {
+      setIsLoadingMore(true);
+      try {
+        const normalizedDept =
+          selectedDept === 'shewakari' || selectedDept === 'شێوەکاری'
+            ? 'painting'
+            : selectedDept === 'پەیکەرسازی'
+            ? 'sculpture'
+            : selectedDept === 'سیرامیک'
+            ? 'ceramics'
+            : selectedDept;
+        const qs = new URLSearchParams({
+          limit: String(PAGE_SIZE),
+          offset: String(serverArtworks.length),
+          dept: normalizedDept,
+          q: searchQuery.trim(),
+        });
+        const res = await fetch(`/api/archive/artworks?${qs.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.artworks)) {
+            setServerArtworks((prev) => {
+              const base = prev || [];
+              const existingIds = new Set(base.map((a) => a.id));
+              return [...base, ...data.artworks.filter((a: Artwork) => !existingIds.has(a.id))];
+            });
+            setServerHasMore(Boolean(data.hasMore));
+          }
+        }
+      } finally {
+        setIsLoadingMore(false);
+      }
+      return;
+    }
+
+    setVisibleLimit((prev) => prev + PAGE_SIZE);
+  }, [serverArtworks, serverHasMore, selectedDept, searchQuery]);
 
   // Department Filters List (Strictly 3 Academic Departments)
   const departmentsList = useMemo(() => [
@@ -107,6 +202,18 @@ export function ArtworksDirectoryClient() {
       return true;
     });
   }, [artworks, selectedDept, searchQuery, locale]);
+
+  const displayedArtworks = useMemo(() => {
+    if (serverArtworks && serverArtworks.length > 0) {
+      return serverArtworks;
+    }
+    return filteredArtworks.slice(0, visibleLimit);
+  }, [serverArtworks, filteredArtworks, visibleLimit]);
+
+  const hasMore = serverArtworks
+    ? serverHasMore
+    : visibleLimit < filteredArtworks.length;
+  const totalCount = serverArtworks ? serverTotal : filteredArtworks.length;
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8 w-full max-w-7xl mx-auto px-0 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-12 overflow-x-hidden">
@@ -197,25 +304,40 @@ export function ArtworksDirectoryClient() {
       </div>
 
       {/* Artworks Grid (3-Column Mobile) */}
-      <motion.div layout className="grid grid-cols-3 gap-2 sm:gap-6 lg:gap-8">
-        <AnimatePresence mode="popLayout">
-          {filteredArtworks.map((artwork, idx) => (
-            <motion.div
-              key={artwork.id}
-              layout
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.4, delay: idx * 0.05 }}
-            >
-              <ArtCard artwork={artwork} index={idx} />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </motion.div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-6 lg:gap-8">
+        {displayedArtworks.map((artwork, idx) => (
+          <div key={artwork.id}>
+            <ArtCard artwork={artwork} index={idx} />
+          </div>
+        ))}
+      </div>
+
+      {/* Load More Pagination */}
+      {hasMore && (
+        <div className="flex flex-col items-center gap-2 pt-2">
+          <button
+            type="button"
+            disabled={isLoadingMore}
+            onClick={handleLoadMore}
+            className="px-6 py-2.5 rounded-full bg-white/75 dark:bg-[#131834]/80 border border-indigo-300/50 dark:border-gold/35 text-xs font-bold text-indigo-700 dark:text-gold hover:bg-indigo-50 dark:hover:bg-gold/15 transition-all active:scale-95 flex items-center gap-2 shadow-sm disabled:opacity-60"
+          >
+            {isLoadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>
+              {locale === 'ckb'
+                ? 'زیاتر ببینە'
+                : locale === 'ar'
+                ? 'عرض المزيد'
+                : 'Load More'}
+            </span>
+            <span className="text-[10px] opacity-75 font-mono">
+              ({displayedArtworks.length}/{totalCount})
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Empty State */}
-      {filteredArtworks.length === 0 && (
+      {displayedArtworks.length === 0 && (
         <div className="py-20 flex flex-col items-center justify-center text-center gap-3">
           <Filter className="w-8 h-8 text-white/30" />
           <h3 className="text-base font-bold text-parchment">

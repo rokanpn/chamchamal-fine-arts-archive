@@ -13,7 +13,7 @@ interface ArtCardProps {
   index: number;
 }
 
-export function ArtCard({ artwork, index }: ArtCardProps) {
+export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardProps) {
   const { locale, isRTL } = useLanguage();
   const cardRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
@@ -63,7 +63,11 @@ export function ArtCard({ artwork, index }: ArtCardProps) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-50px' }}
       transition={{ duration: 0.65, delay: (index % 4) * 0.1, ease: [0.21, 0.47, 0.32, 0.98] }}
-      style={{ perspective: 1100 }}
+      style={{
+        perspective: 1100,
+        contentVisibility: 'auto',
+        containIntrinsicSize: '320px',
+      }}
       className="w-full"
     >
       <Link href={`/artworks/${artwork.slug}`} className="block focus:outline-none">
@@ -181,4 +185,4 @@ export function ArtCard({ artwork, index }: ArtCardProps) {
       </Link>
     </motion.div>
   );
-}
+});

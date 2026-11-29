@@ -4,25 +4,67 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export function SplashScreen() {
+const SPLASH_SEEN_KEY = 'chamchamal_splash_seen_v1';
+
+interface SplashScreenProps {
+  onSplashComplete?: () => void;
+}
+
+export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
   const pathname = usePathname();
   const isHome = pathname === '/';
 
-  const [isVisible, setIsVisible] = useState(isHome);
+  const [isVisible, setIsVisible] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const completedRef = useRef(false);
+
+  const markComplete = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    try {
+      sessionStorage.setItem(SPLASH_SEEN_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    if (typeof document !== 'undefined') {
+      delete document.documentElement.dataset.splashActive;
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('chamchamal:splash-complete'));
+    }
+    onSplashComplete?.();
+  }, [onSplashComplete]);
 
   const dismissSplash = useCallback(() => {
     setIsVisible(false);
-  }, []);
+    markComplete();
+  }, [markComplete]);
 
-  // Trigger splash screen every time the visitor loads or navigates to the homepage ('/')
+  // Show splash ONLY once per browser session on the homepage ('/')
   useEffect(() => {
-    if (pathname === '/') {
-      setIsVisible(true);
-    } else {
+    if (!isHome) {
       setIsVisible(false);
+      return;
     }
-  }, [pathname]);
+
+    let alreadySeen = false;
+    try {
+      alreadySeen = sessionStorage.getItem(SPLASH_SEEN_KEY) === '1';
+    } catch {
+      alreadySeen = false;
+    }
+
+    if (alreadySeen) {
+      setIsVisible(false);
+      markComplete();
+    } else {
+      completedRef.current = false;
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.splashActive = 'true';
+      }
+      setIsVisible(true);
+    }
+  }, [isHome, markComplete]);
 
   // Configure video playback rate & autoplay whenever splash is visible
   useEffect(() => {
@@ -84,13 +126,14 @@ export function SplashScreen() {
           initial={{ opacity: 1 }}
           exit={{
             opacity: 0,
-            transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+            transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] },
           }}
+          style={{ transform: 'translateZ(0)', willChange: 'opacity' }}
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#cfc6bc] overflow-hidden select-none pointer-events-auto"
           aria-live="polite"
           aria-label="Chamchamal Fine Arts Institute Intro"
         >
-          {/* Fullscreen Portrait Video (Mobile cover, Tablet/Desktop centered contain on #cfc6bc) */}
+          {/* Hardware-accelerated Fullscreen Portrait Video */}
           <video
             ref={videoRef}
             src="/splash-logo.mp4"
@@ -98,21 +141,23 @@ export function SplashScreen() {
             muted
             playsInline
             preload="auto"
+            disablePictureInPicture
             onLoadedMetadata={applyPlaybackRate}
             onPlaying={applyPlaybackRate}
             onEnded={dismissSplash}
             onError={dismissSplash}
+            style={{ transform: 'translateZ(0)', willChange: 'opacity' }}
             className="w-full h-[100dvh] object-cover md:w-auto md:max-w-full md:object-contain block pointer-events-none"
           />
 
-          {/* Small Subtle Frosted-Glass Skip Button (Bottom Center) */}
+          {/* Subtle Skip Button (Bottom Center) */}
           <motion.button
             type="button"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35, duration: 0.35 }}
+            transition={{ delay: 0.35, duration: 0.3 }}
             onClick={dismissSplash}
-            className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[10000] text-xs px-4 py-1.5 rounded-full backdrop-blur-xl bg-black/25 hover:bg-black/35 text-white border border-white/35 shadow-[0_6px_20px_rgba(0,0,0,0.18)] font-medium cursor-pointer active:scale-95 transition-all"
+            className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[10000] text-xs px-4 py-1.5 rounded-full backdrop-blur-sm md:backdrop-blur-xl bg-black/30 hover:bg-black/45 text-white border border-white/35 shadow-[0_6px_20px_rgba(0,0,0,0.18)] font-medium cursor-pointer active:scale-95 transition-all"
             aria-label="تێپەڕاندن"
           >
             تێپەڕاندن

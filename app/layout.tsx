@@ -20,10 +20,7 @@ export const fetchCache = 'force-no-store';
 
 // PWA Viewport Configuration: 100dvh optimization & notch safe-area
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F4F7FF' },
-    { media: '(prefers-color-scheme: dark)', color: '#080B1A' },
-  ],
+  themeColor: '#06b6d4',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -38,11 +35,24 @@ export const metadata: Metadata = {
     template: '%s | Chamchamal Fine Arts Archive',
   },
   description: 'The official digital archive, student biennial repository, and 3D photogrammetric artifact collection for Chamchamal Fine Arts Institute (پەیمانگەی هونەرە جوانەکانی چەمچەماڵ).',
-  applicationName: 'Chamchamal Fine Arts Archive',
+  applicationName: 'ئەرشیفی هونەرە جوانەکان',
+  manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Chamchamal Arts',
+    title: 'ئەرشیفی هونەرە جوانەکان',
+  },
+  other: {
+    'mobile-web-app-capable': 'yes',
   },
   formatDetection: {
     telephone: false,

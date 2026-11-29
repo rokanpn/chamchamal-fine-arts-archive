@@ -1,22 +1,35 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useMemo, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { ArtworkCategory, CATEGORIES } from '@/data/artworks';
 import { ArtCard } from '@/components/ui/ArtCard';
 import { useLanguage } from '@/context/LanguageContext';
 import { useArchive } from '@/context/ArchiveContext';
 
+const FEED_PAGE_SIZE = 24;
+
 export function ArtworkFeed() {
   const { locale } = useLanguage();
   const { artworks } = useArchive();
   const [selectedCategory, setSelectedCategory] = useState<ArtworkCategory>('all');
+  const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
+
+  // Reset pagination when switching categories
+  useEffect(() => {
+    setVisibleCount(FEED_PAGE_SIZE);
+  }, [selectedCategory]);
 
   // Filtered artworks computation using dynamic archive store
   const filteredArtworks = useMemo(() => {
     if (selectedCategory === 'all') return artworks;
     return artworks.filter((item) => item.category === selectedCategory);
   }, [artworks, selectedCategory]);
+
+  const visibleArtworks = useMemo(
+    () => filteredArtworks.slice(0, visibleCount),
+    [filteredArtworks, visibleCount],
+  );
 
   return (
     <section id="gallery-feed" className="relative flex flex-col gap-5 sm:gap-8 scroll-mt-24">
@@ -61,7 +74,7 @@ export function ArtworkFeed() {
                 className={`relative px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all duration-200 select-none flex items-center gap-1.5 sm:gap-2 active:scale-95 ${
                   isSelected
                     ? 'text-white font-bold'
-                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-xl shadow-sm'
+                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-sm md:backdrop-blur-xl shadow-sm'
                 }`}
               >
                 {/* Active Sliding Frosted Gradient Pill */}
@@ -89,29 +102,36 @@ export function ArtworkFeed() {
       </div>
 
       {/* 3-Column Mobile & Responsive Gallery Grid */}
-      <motion.div
-        layout
-        className="grid grid-cols-3 gap-2 sm:gap-6 lg:gap-8"
-      >
-        <AnimatePresence mode="popLayout">
-          {filteredArtworks.map((artwork, idx) => (
-            <motion.div
-              key={artwork.id}
-              layout
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.4 }}
-              className={artwork.featured && idx === 0 ? 'sm:col-span-2 lg:col-span-2' : ''}
-            >
-              <ArtCard
-                artwork={artwork}
-                index={idx}
-              />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </motion.div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-6 lg:gap-8">
+        {visibleArtworks.map((artwork, idx) => (
+          <div
+            key={artwork.id}
+            className={artwork.featured && idx === 0 ? 'sm:col-span-2 lg:col-span-2' : ''}
+          >
+            <ArtCard
+              artwork={artwork}
+              index={idx}
+            />
+          </div>
+        ))}
+      </div>
+
+      {visibleCount < filteredArtworks.length && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + FEED_PAGE_SIZE)}
+            className="px-6 py-2.5 rounded-full bg-white/75 dark:bg-[#131834]/80 border border-indigo-300/50 dark:border-gold/35 text-xs font-bold text-indigo-700 dark:text-gold hover:bg-indigo-50 dark:hover:bg-gold/15 transition-all active:scale-95 shadow-sm"
+          >
+            {locale === 'ckb'
+              ? 'زیاتر ببینە'
+              : locale === 'ar'
+              ? 'عرض المزيد'
+              : 'Load More'}{' '}
+            ({visibleArtworks.length}/{filteredArtworks.length})
+          </button>
+        </div>
+      )}
     </section>
   );
 }

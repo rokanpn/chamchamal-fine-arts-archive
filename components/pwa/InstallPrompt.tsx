@@ -33,6 +33,32 @@ export function InstallPrompt() {
       const dismissed = sessionStorage.getItem('chamchamal_pwa_prompt_dismissed');
       if (isStandaloneMode || dismissed) return;
 
+      // Defer showing prompt until after splash screen completes (if active)
+      let splashReady =
+        typeof document === 'undefined' ||
+        document.documentElement.dataset.splashActive !== 'true';
+      let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+      let shouldOpenWhenReady = false;
+
+      const schedulePrompt = (delayMs: number) => {
+        if (!splashReady) {
+          shouldOpenWhenReady = true;
+          return;
+        }
+        if (pendingTimer) clearTimeout(pendingTimer);
+        pendingTimer = setTimeout(() => setShowPrompt(true), delayMs);
+      };
+
+      const onSplashComplete = () => {
+        splashReady = true;
+        if (shouldOpenWhenReady) {
+          shouldOpenWhenReady = false;
+          schedulePrompt(1200);
+        }
+      };
+
+      window.addEventListener('chamchamal:splash-complete', onSplashComplete);
+
       // Detect iOS Safari
       const userAgent = window.navigator.userAgent.toLowerCase();
       const isAppleDevice = /iphone|ipad|ipod/.test(userAgent);
@@ -40,22 +66,21 @@ export function InstallPrompt() {
 
       if (isAppleDevice && isSafari) {
         setIsIOS(true);
-        // Delay showing to not overwhelm immediate page load
-        const timer = setTimeout(() => setShowPrompt(true), 4000);
-        return () => clearTimeout(timer);
+        schedulePrompt(2500);
       }
 
       // Android / Desktop Chrome PWA prompt handler
       const handleBeforeInstallPrompt = (e: any) => {
         e.preventDefault();
         setDeferredPrompt(e);
-        const timer = setTimeout(() => setShowPrompt(true), 3500);
-        return () => clearTimeout(timer);
+        schedulePrompt(2000);
       };
 
       window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 
       return () => {
+        if (pendingTimer) clearTimeout(pendingTimer);
+        window.removeEventListener('chamchamal:splash-complete', onSplashComplete);
         window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       };
     }
