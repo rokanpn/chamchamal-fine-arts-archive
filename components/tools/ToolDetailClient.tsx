@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,7 +9,10 @@ import { AtelierTool } from '@/data/tools';
 import { getArtworkDepartmentLabel } from '@/data/artworks';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { ModelViewer3D } from '@/components/artwork/ModelViewer3D';
+const ModelViewer3D = dynamic(
+  () => import('@/components/artwork/ModelViewer3D').then((m) => m.ModelViewer3D),
+  { ssr: false },
+);
 import { AudioGuidePlayer } from '@/components/artwork/AudioGuidePlayer';
 import { 
   ArrowLeft, 

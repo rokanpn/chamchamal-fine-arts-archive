@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,7 +9,10 @@ import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
-import { ModelViewer3D } from '@/components/artwork/ModelViewer3D';
+const ModelViewer3D = dynamic(
+  () => import('@/components/artwork/ModelViewer3D').then((m) => m.ModelViewer3D),
+  { ssr: false },
+);
 import { AtelierTool } from '@/data/tools';
 import { ToolIngestionFormData } from '@/types/admin';
 import { 

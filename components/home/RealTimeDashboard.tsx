@@ -154,7 +154,7 @@ export function RealTimeDashboard() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.8 }}
-        className="relative w-full rounded-2xl sm:rounded-[2.5rem] md:rounded-[3rem] backdrop-blur-2xl bg-white/60 dark:bg-[#11162E]/60 border border-white/70 dark:border-indigo-300/20 shadow-glass-card dark:shadow-glass-dark p-4 sm:p-8 md:p-12 overflow-hidden flex flex-col gap-4 sm:gap-8"
+        className="relative w-full rounded-2xl sm:rounded-[2.5rem] md:rounded-[3rem] backdrop-blur-sm md:backdrop-blur-2xl bg-white/60 dark:bg-[#11162E]/60 border border-white/70 dark:border-indigo-300/20 shadow-glass-card dark:shadow-glass-dark p-4 sm:p-8 md:p-12 overflow-hidden flex flex-col gap-4 sm:gap-8"
       >
         {/* Soft Ambient Radial Glow Behind Capsule */}
         <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/90 dark:via-indigo-300/40 to-transparent" />
@@ -309,7 +309,7 @@ export function RealTimeDashboard() {
                     setSelectedDept((prev) => (prev === dept.id ? null : dept.id))
                   }
                   aria-expanded={isSelected}
-                  className={`group relative flex flex-col w-full h-full rounded-xl sm:rounded-2xl md:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border transition-all duration-300 overflow-hidden backdrop-blur-2xl cursor-pointer active:scale-[0.98] text-center focus:outline-none ${
+                  className={`group relative flex flex-col w-full h-full rounded-xl sm:rounded-2xl md:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border transition-all duration-300 overflow-hidden backdrop-blur-sm md:backdrop-blur-2xl cursor-pointer active:scale-[0.98] text-center focus:outline-none ${
                     isSelected
                       ? 'ring-2 ring-indigo-400/70 dark:ring-indigo-300/60 border-indigo-400/70 dark:border-indigo-300/50 shadow-glass-card-hover dark:shadow-[0_18px_45px_-8px_rgba(99,102,241,0.38)] -translate-y-0.5'
                       : 'border-white/60 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark hover:-translate-y-1'
@@ -334,7 +334,7 @@ export function RealTimeDashboard() {
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-indigo-950/20 to-transparent" />
 
                     {/* Minimalist Floating Icon Badge */}
-                    <div className="absolute top-1.5 start-1.5 sm:top-4 sm:start-4 z-10 flex items-center gap-1 sm:gap-1.5 px-1.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/25 dark:bg-slate-950/55 border border-white/40 dark:border-white/15 text-white text-xs font-medium backdrop-blur-xl shadow-sm">
+                    <div className="absolute top-1.5 start-1.5 sm:top-4 sm:start-4 z-10 flex items-center gap-1 sm:gap-1.5 px-1.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/25 dark:bg-slate-950/55 border border-white/40 dark:border-white/15 text-white text-xs font-medium backdrop-blur-sm md:backdrop-blur-xl shadow-sm">
                       <Icon className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-white sm:text-indigo-200 shrink-0" />
                       <span className="hidden sm:inline text-[11px] font-semibold">{dept.badgeLabel}</span>
                     </div>
@@ -374,7 +374,7 @@ export function RealTimeDashboard() {
               }}
               className="overflow-hidden"
             >
-              <div className="relative rounded-2xl sm:rounded-3xl backdrop-blur-2xl bg-white/65 dark:bg-[#131834]/65 border border-white/75 dark:border-indigo-300/25 shadow-glass-card dark:shadow-glass-dark p-4 sm:p-6 text-start">
+              <div className="relative rounded-2xl sm:rounded-3xl backdrop-blur-sm md:backdrop-blur-2xl bg-white/65 dark:bg-[#131834]/65 border border-white/75 dark:border-indigo-300/25 shadow-glass-card dark:shadow-glass-dark p-4 sm:p-6 text-start">
                 {/* Subtle Top Highlight */}
                 <div className="absolute top-0 inset-x-10 h-px bg-gradient-to-r from-transparent via-indigo-400/50 dark:via-indigo-300/40 to-transparent pointer-events-none" />
 

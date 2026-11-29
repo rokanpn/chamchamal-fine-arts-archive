@@ -220,36 +220,62 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         })
         .catch(() => {});
 
-      // 2. Comprehensive Server Live Synchronization (Neon PostgreSQL)
+      const applyLiveData = (liveData: any) => {
+        if (!liveData || typeof liveData !== 'object') return;
+        if (Array.isArray(liveData.artworks) && liveData.artworks.length > 0) {
+          setArtworks(liveData.artworks);
+        }
+        if (Array.isArray(liveData.tools) && liveData.tools.length > 0) {
+          setTools(liveData.tools);
+        }
+        if (Array.isArray(liveData.students) && liveData.students.length > 0) {
+          setStudents(liveData.students);
+        }
+        if (Array.isArray(liveData.faculty) && liveData.faculty.length > 0) {
+          setFaculty([...liveData.faculty].sort((a, b) => a.order - b.order));
+        }
+        if (Array.isArray(liveData.collaborators) && liveData.collaborators.length > 0) {
+          setCollaborators(liveData.collaborators);
+        }
+        if (liveData.departmentsConfig) {
+          setDepartmentsConfig((prev) => ({ ...prev, ...liveData.departmentsConfig }));
+        }
+        if (liveData.gallerySettings && liveData.gallerySettings.ambientTracks) {
+          setGallerySettings((prev) => ({ ...prev, ...liveData.gallerySettings }));
+        }
+      };
+
+      // Instant hydrate from sessionStorage so mobile reloads / navigation feel instantaneous
+      try {
+        const cached = sessionStorage.getItem('chamchamal_live_archive_cache_v1');
+        if (cached) {
+          applyLiveData(JSON.parse(cached));
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      // 2. Comprehensive Server Live Synchronization (Edge-cached API + Neon PostgreSQL)
       const syncLiveArchive = async () => {
         try {
-          const liveData = await fetchLiveArchiveDataAction();
-
-          if (liveData.artworks && liveData.artworks.length > 0) {
-            setArtworks(liveData.artworks);
+          let liveData: any = null;
+          try {
+            const res = await fetch('/api/archive/live');
+            if (res.ok) {
+              liveData = await res.json();
+            }
+          } catch {
+            // fallback to server action
+          }
+          if (!liveData) {
+            liveData = await fetchLiveArchiveDataAction();
           }
 
-          if (liveData.tools && liveData.tools.length > 0) {
-            setTools(liveData.tools);
-          }
-
-          if (liveData.students && liveData.students.length > 0) {
-            setStudents(liveData.students);
-          }
-
-          if (liveData.faculty && liveData.faculty.length > 0) {
-            setFaculty(liveData.faculty.sort((a, b) => a.order - b.order));
-          }
-
-          if (liveData.collaborators && liveData.collaborators.length > 0) {
-            setCollaborators(liveData.collaborators);
-          }
-
-          if (liveData.departmentsConfig) {
-            setDepartmentsConfig((prev) => ({ ...prev, ...liveData.departmentsConfig }));
-          }
-          if (liveData.gallerySettings && liveData.gallerySettings.ambientTracks) {
-            setGallerySettings((prev) => ({ ...prev, ...liveData.gallerySettings }));
+          applyLiveData(liveData);
+          try {
+            sessionStorage.setItem('chamchamal_live_archive_cache_v1', JSON.stringify(liveData));
+          } catch {
+            // ignore quota errors
           }
         } catch (err) {
           console.warn('[ArchiveContext] Live archive sync notice:', err);

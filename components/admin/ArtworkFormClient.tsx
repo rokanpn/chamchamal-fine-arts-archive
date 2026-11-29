@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useArchive } from '@/context/ArchiveContext';
@@ -8,7 +9,10 @@ import { useLanguage } from '@/context/LanguageContext';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
-import { ModelPreviewStudio } from '@/components/admin/ModelPreviewStudio';
+const ModelPreviewStudio = dynamic(
+  () => import('@/components/admin/ModelPreviewStudio').then((m) => m.ModelPreviewStudio),
+  { ssr: false },
+);
 import { QuickToolAddModal } from '@/components/admin/QuickToolAddModal';
 import { ArtworkQRModal } from '@/components/admin/ArtworkQRModal';
 import {

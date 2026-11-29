@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -10,7 +11,10 @@ import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { resolveMediaUrl } from '@/lib/mediaStorage';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
-import { ModelViewer3D } from './ModelViewer3D';
+const ModelViewer3D = dynamic(
+  () => import('./ModelViewer3D').then((m) => m.ModelViewer3D),
+  { ssr: false },
+);
 import { ParallaxArtworkViewer } from './ParallaxArtworkViewer';
 import { AudioGuidePlayer } from './AudioGuidePlayer';
 import { 

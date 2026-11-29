@@ -136,6 +136,38 @@ export function VirtualTourClient() {
 
   const isExitingToHome = navigatingHref === '/';
 
+  // Mobile DPR & Off-screen/Background Render Pause
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [isCanvasActive, setIsCanvasActive] = useState(true);
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobileViewport(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+
+    const handleVisibility = () => {
+      setIsCanvasActive(document.visibilityState === 'visible');
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let observer: IntersectionObserver | null = null;
+    if (containerRef.current && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          setIsCanvasActive(entry.isIntersecting && document.visibilityState === 'visible');
+        },
+        { threshold: 0.05 },
+      );
+      observer.observe(containerRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', checkMobile);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      observer?.disconnect();
+    };
+  }, []);
+
   // ─────────────────────────────────────────────────────────────
   // Scene Management State (Instant Synchronous Hall Switching)
   // ─────────────────────────────────────────────────────────────
@@ -729,8 +761,10 @@ export function VirtualTourClient() {
       {/* ── Main 3D WebGL Canvas ── */}
       <Canvas
         camera={{ position: [0, 1.7, 1.8], fov: 55, near: 0.1, far: 100 }}
-        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
-        dpr={[1, 1.5]}
+        gl={{ antialias: !isMobileViewport, alpha: false, powerPreference: 'high-performance' }}
+        dpr={isMobileViewport ? [1, 1.5] : [1, 2]}
+        shadows={!isMobileViewport}
+        frameloop={isCanvasActive ? 'always' : 'never'}
         performance={{ min: 0.5 }}
         style={{
           touchAction: 'none',

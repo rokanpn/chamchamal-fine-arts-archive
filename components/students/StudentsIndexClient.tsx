@@ -99,7 +99,7 @@ export function StudentsIndexClient() {
                 className={`relative px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200 select-none flex items-center gap-2 active:scale-95 ${
                   isSelected
                     ? 'text-white font-bold'
-                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-xl shadow-sm'
+                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-sm md:backdrop-blur-xl shadow-sm'
                 }`}
               >
                 {isSelected && (
@@ -141,7 +141,7 @@ export function StudentsIndexClient() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.5, delay: (idx % 3) * 0.1 }}
-                className="group relative min-w-0 rounded-2xl sm:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark p-4 sm:p-6 flex flex-col justify-between overflow-hidden backdrop-blur-2xl transition-all duration-300"
+                className="group relative min-w-0 rounded-2xl sm:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark p-4 sm:p-6 flex flex-col justify-between overflow-hidden backdrop-blur-sm md:backdrop-blur-2xl transition-all duration-300"
               >
                 {/* Top Specular Line */}
                 <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />

@@ -272,12 +272,40 @@ export function ModelPreviewStudio({
 }: ModelPreviewStudioProps) {
   const [mounted, setMounted] = useState(false);
   const [measuredDims, setMeasuredDims] = useState<{ width: number; height: number; depth: number } | null>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [isCanvasActive, setIsCanvasActive] = useState(true);
 
   // Resolve Blob/idb:// or external URL safely
   const { resolvedUrl, isLoading: isResolvingUrl } = useResolvedMediaUrl(modelUrl);
 
   useEffect(() => {
     setMounted(true);
+    const checkMobile = () => setIsMobileViewport(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+
+    const handleVisibility = () => {
+      setIsCanvasActive(document.visibilityState === 'visible');
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let observer: IntersectionObserver | null = null;
+    if (viewportRef.current && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          setIsCanvasActive(entry.isIntersecting && document.visibilityState === 'visible');
+        },
+        { threshold: 0.05 },
+      );
+      observer.observe(viewportRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', checkMobile);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      observer?.disconnect();
+    };
   }, []);
 
   const SCALE_PRESETS = [
@@ -339,7 +367,7 @@ export function ModelPreviewStudio({
       </div>
 
       {/* 3D Viewport Box: Exact Sculpture Rotunda Atmosphere Match */}
-      <div className="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden bg-[#ece7df] border border-gold/40 shadow-inner">
+      <div ref={viewportRef} className="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden bg-[#ece7df] border border-gold/40 shadow-inner">
         {/* Environment Badge */}
         <div className="absolute top-2.5 right-2.5 bg-black/65 backdrop-blur-md px-2.5 py-1 rounded-lg border border-gold/40 text-[10px] text-gold flex items-center gap-1.5 shadow-md pointer-events-none z-10">
           <Sparkles className="w-3 h-3 text-gold animate-pulse" />
@@ -373,9 +401,11 @@ export function ModelPreviewStudio({
               }
             >
               <Canvas
-                shadows
+                shadows={!isMobileViewport}
+                dpr={isMobileViewport ? [1, 1.5] : [1, 2]}
+                frameloop={isCanvasActive ? 'always' : 'never'}
                 camera={{ position: [0, 1.65, 2.8], fov: 42 }}
-                gl={{ antialias: true, alpha: false }}
+                gl={{ antialias: !isMobileViewport, alpha: false, powerPreference: 'high-performance' }}
               >
                 {/* 1. Bright Classical Roman Travertine & Carrara Marble Atmosphere */}
                 <color attach="background" args={['#ece7df']} />

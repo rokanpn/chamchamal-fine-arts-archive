@@ -68,7 +68,7 @@ export function FacultyClient() {
 
         {/* Dean's Welcome Quote Card */}
         {sortedFaculty[0] && (
-          <div className="mt-8 sm:mt-10 p-4 sm:p-8 rounded-3xl bg-white/60 dark:bg-[#131834]/60 border border-white/70 dark:border-indigo-300/25 shadow-glass-card dark:shadow-glass-dark backdrop-blur-2xl max-w-3xl w-full text-start flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
+          <div className="mt-8 sm:mt-10 p-4 sm:p-8 rounded-3xl bg-white/60 dark:bg-[#131834]/60 border border-white/70 dark:border-indigo-300/25 shadow-glass-card dark:shadow-glass-dark backdrop-blur-sm md:backdrop-blur-2xl max-w-3xl w-full text-start flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 border-2 border-gold/50 shadow-art-card">
               <SafeImage
                 src={sortedFaculty[0].avatarUrl}
@@ -108,7 +108,7 @@ export function FacultyClient() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.08 }}
-            className="group relative min-w-0 rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark backdrop-blur-2xl flex flex-col overflow-hidden"
+            className="group relative min-w-0 rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark backdrop-blur-sm md:backdrop-blur-2xl flex flex-col overflow-hidden"
           >
             {/* Portrait Cover */}
             <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100 dark:bg-obsidian-elevated">
