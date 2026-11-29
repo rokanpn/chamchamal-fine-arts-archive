@@ -1,47 +1,43 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { SafeImage } from '@/components/ui/SafeImage';
-import { usePathname, useRouter } from 'next/navigation';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { 
-  ShieldCheck, 
-  Lock, 
-  LogOut, 
-  Key, 
-  Sparkles, 
-  PlusCircle, 
-  QrCode, 
-  LayoutDashboard, 
-  Eye, 
-  CheckCircle2, 
-  AlertCircle 
-} from 'lucide-react';
+import { ShieldCheck, Key, Mail, AlertCircle, Loader2 } from 'lucide-react';
 
 export function AdminAuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, curator, login, logout, isHydrated } = useArchive();
-  const { locale, isRTL } = useLanguage();
-  const pathname = usePathname();
-  const router = useRouter();
+  const { isAuthenticated, login, isHydrated } = useArchive();
+  const { locale } = useLanguage();
 
-  const [passcode, setPasscode] = useState('');
-  const [error, setError] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = login(passcode);
-    if (!success) {
-      setError(true);
-    } else {
-      setError(false);
-      setPasscode('');
+    if (!email.trim() || !password) {
+      setError(
+        locale === 'ckb'
+          ? 'تکایە ئیمەیڵ و وشەی نهێنی بنووسە.'
+          : 'Please enter both email and password.',
+      );
+      return;
     }
-  };
 
-  const handleDemoAccess = () => {
-    login('chamchamal2026');
+    setIsSubmitting(true);
+    setError(null);
+    const res = await login(email.trim(), password);
+    setIsSubmitting(false);
+
+    if (!res.ok) {
+      setError(
+        res.error ||
+          (locale === 'ckb' ? 'ئیمەیڵ یان وشەی نهێنی هەڵەیە.' : 'Invalid email or password.'),
+      );
+    } else {
+      setPassword('');
+    }
   };
 
   if (!isHydrated) {
@@ -70,7 +66,11 @@ export function AdminAuthGuard({ children }: { children: React.ReactNode }) {
           </span>
 
           <h1 className="text-2xl font-bold text-parchment-pure mt-1">
-            {locale === 'ckb' ? 'دەروازەی کارگێڕی مۆزەخانە' : locale === 'ar' ? 'بوابة أمين المتحف والأرشيف' : 'Curatorial Access Gateway'}
+            {locale === 'ckb'
+              ? 'دەروازەی کارگێڕی مۆزەخانە'
+              : locale === 'ar'
+              ? 'بوابة أمين المتحف والأرشيف'
+              : 'Curatorial Access Gateway'}
           </h1>
 
           <p className="text-xs text-museum-secondary mt-2 mb-6">
@@ -85,127 +85,73 @@ export function AdminAuthGuard({ children }: { children: React.ReactNode }) {
           <form onSubmit={handleLoginSubmit} className="w-full flex flex-col gap-3">
             <div className="relative">
               <input
-                type="password"
-                value={passcode}
+                type="email"
+                autoComplete="email"
+                value={email}
                 onChange={(e) => {
-                  setPasscode(e.target.value);
-                  setError(false);
+                  setEmail(e.target.value);
+                  setError(null);
                 }}
-                placeholder={locale === 'ckb' ? 'کۆدی نهێنی سەرپەرشتیار...' : locale === 'ar' ? 'رمز مرور أمين المتحف...' : 'Curator Security Passcode...'}
-                className="w-full px-4 py-3 rounded-2xl bg-black/60 border border-museum-border focus:border-gold focus:outline-none text-parchment text-sm placeholder:text-museum-caption text-center"
+                placeholder={
+                  locale === 'ckb'
+                    ? 'ئیمەیڵی سەرپەرشتیار...'
+                    : locale === 'ar'
+                    ? 'البريد الإلكتروني للمشرف...'
+                    : 'Admin Email...'
+                }
+                className="w-full ps-10 pe-4 py-3 rounded-2xl bg-black/60 border border-museum-border focus:border-gold focus:outline-none text-parchment text-sm placeholder:text-museum-caption"
+              />
+              <Mail className="w-4 h-4 text-museum-secondary absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+            </div>
+
+            <div className="relative">
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError(null);
+                }}
+                placeholder={
+                  locale === 'ckb'
+                    ? 'وشەی نهێنی...'
+                    : locale === 'ar'
+                    ? 'كلمة المرور...'
+                    : 'Password...'
+                }
+                className="w-full ps-10 pe-4 py-3 rounded-2xl bg-black/60 border border-museum-border focus:border-gold focus:outline-none text-parchment text-sm placeholder:text-museum-caption"
               />
               <Key className="w-4 h-4 text-museum-secondary absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
             </div>
 
             {error && (
-              <span className="text-[11px] text-red-400 flex items-center justify-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>{locale === 'ckb' ? 'کۆدەکە هەڵەیە (دەتوانیت دوگمەی خوارەوە دابگریت)' : 'Invalid code (Use instant demo below)'}</span>
+              <span className="text-[11px] text-red-400 flex items-center justify-center gap-1.5 py-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{error}</span>
               </span>
             )}
 
             <button
               type="submit"
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow hover:shadow-gold-glow-lg transition-all"
+              disabled={isSubmitting}
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow hover:shadow-gold-glow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60"
             >
-              {locale === 'ckb' ? 'چوونەژوورەوەی پارێزراو' : locale === 'ar' ? 'تسجيل الدخول الآمن' : 'Authenticate & Unlock'}
+              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {locale === 'ckb'
+                  ? 'چوونەژوورەوەی پارێزراو'
+                  : locale === 'ar'
+                  ? 'تسجيل الدخول الآمن'
+                  : 'Authenticate & Unlock'}
+              </span>
             </button>
           </form>
-
-          {/* Instant 1-Click Demo Passcode Pill */}
-          <div className="mt-6 pt-6 border-t border-museum-divider w-full flex flex-col items-center gap-2">
-            <span className="text-[10px] text-museum-caption uppercase tracking-wider">
-              {locale === 'ckb' ? 'تاقیکردنەوەی خێرا بۆ هەڵسەنگاندن' : 'Evaluation Demo Mode'}
-            </span>
-            <button
-              type="button"
-              onClick={handleDemoAccess}
-              className="px-4 py-2 rounded-full bg-gold/10 hover:bg-gold/20 border border-gold/30 text-gold-light text-xs font-semibold flex items-center gap-2 transition-all shadow-glass-pill"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-gold" />
-              <span>{locale === 'ckb' ? 'چوونەژوورەوەی خێرا بە یەک کلیک' : locale === 'ar' ? 'دخول تجريبي فوري بنقرة واحدة' : 'Instant 1-Click Curator Access'}</span>
-            </button>
-          </div>
         </div>
       </div>
     );
   }
 
-  // Authenticated State: Renders Curator Ribbon + Main Admin Content
-  return (
-    <div className="flex flex-col gap-8 w-full pb-32 safe-bottom">
-      {/* Curator Top Status Bar */}
-      <header className="p-4 sm:p-5 rounded-2xl bg-obsidian-surface/90 border border-gold/30 shadow-art-card flex flex-wrap items-center justify-between gap-4 backdrop-blur-xl">
-        {/* Profile Info */}
-        <div className="flex items-center gap-3">
-          <div className="relative w-11 h-11 rounded-full overflow-hidden border border-gold/50 shadow-inner-gold shrink-0">
-            <SafeImage
-              src={curator?.avatarUrl || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80'}
-              alt="Curator Avatar"
-              fill
-              className="object-cover"
-            />
-          </div>
-
-          <div className="flex flex-col text-start">
-            <div className="flex items-center gap-2">
-              <span className="text-xs sm:text-sm font-bold text-parchment-pure">
-                {curator?.name}
-              </span>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            </div>
-            <span className="text-[10px] text-museum-secondary font-mono">
-              {curator?.role}
-            </span>
-          </div>
-        </div>
-
-        {/* Admin Navigation Links */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <Link
-            href="/admin"
-            className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all ${
-              pathname === '/admin'
-                ? 'bg-gold text-obsidian font-bold shadow-gold-glow'
-                : 'text-parchment-muted hover:text-parchment bg-white/5 border border-white/5'
-            }`}
-          >
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">
-              {locale === 'ckb' ? 'دەستەی کارگێڕی' : locale === 'ar' ? 'لوحة التحكم' : 'Dashboard'}
-            </span>
-          </Link>
-
-          <Link
-            href="/admin/artworks/new"
-            className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all ${
-              pathname === '/admin/artworks/new'
-                ? 'bg-gold text-obsidian font-bold shadow-gold-glow'
-                : 'text-parchment-muted hover:text-parchment bg-white/5 border border-white/5'
-            }`}
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>
-              {locale === 'ckb' ? 'زیادکردنی بەرهەم' : locale === 'ar' ? 'إدراج عمل' : 'Add Artwork'}
-            </span>
-          </Link>
-
-          {/* Logout */}
-          <button
-            onClick={() => {
-              logout();
-              router.push('/');
-            }}
-            title="Log Out"
-            className="p-2 rounded-full text-museum-secondary hover:text-red-400 hover:bg-red-400/10 transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* Admin Route Children */}
-      {children}
-    </div>
-  );
+  // Authenticated State: AdminShell provides the clean sidebar and mobile header
+  return <div className="w-full min-h-[80vh] pb-10 safe-bottom">{children}</div>;
 }

@@ -29,15 +29,19 @@ export function BottomNav() {
   const { navigateTo, prefetch, navigatingHref } = useNavigationTransition();
   const pathname = usePathname();
 
+  if (pathname?.startsWith('/virtual-tour') || pathname?.startsWith('/admin')) {
+    return null;
+  }
+
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
       className="fixed bottom-[max(0.6rem,env(safe-area-inset-bottom))] inset-x-0 z-40 max-w-[320px] xs:max-w-[350px] mx-auto md:hidden landscape:hidden print:hidden px-2 pointer-events-none"
     >
-      {/* Sleek Modern Floating App Dock */}
-      <div className="relative flex items-center justify-between px-2 py-1 rounded-full backdrop-blur-2xl bg-white/95 dark:bg-black/85 border border-stone-200/90 dark:border-gold/30 shadow-[0_12px_36px_rgba(0,0,0,0.18)] dark:shadow-[0_14px_45px_rgba(0,0,0,0.9),0_0_24px_rgba(212,175,55,0.15)] pointer-events-auto">
+      {/* Sleek Modern Floating App Dock (True Frosted Glass) */}
+      <div className="relative flex items-center justify-between px-2 py-1 rounded-full backdrop-blur-2xl bg-white/65 dark:bg-[#10152E]/70 border border-white/65 dark:border-indigo-300/20 shadow-glass-nav dark:shadow-glass-dark pointer-events-auto">
         {/* Subtle top edge specular light line */}
-        <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-stone-400/25 dark:via-white/20 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/80 dark:via-indigo-300/30 to-transparent pointer-events-none" />
 
         {DESTINATIONS.map((dest) => {
           const Icon = dest.icon;
@@ -58,7 +62,7 @@ export function BottomNav() {
               className="relative flex items-center justify-center w-11 h-10 rounded-full focus:outline-none select-none cursor-pointer active:scale-90 transition-transform"
             >
               <div className="relative flex flex-col items-center justify-center">
-                {/* Centered Active State Indicator: Perfectly Proportional Circle */}
+                {/* Centered Active State Indicator: Perfectly Proportional Frosted Orb */}
                 {(isActive || isPendingNav) && (
                   <motion.div
                     layoutId="bottom-nav-active-aura"
@@ -67,35 +71,35 @@ export function BottomNav() {
                       stiffness: 480,
                       damping: 32,
                     }}
-                    className="absolute -inset-2 rounded-full bg-gradient-to-b from-gold/25 via-gold/15 to-transparent border border-gold/50 shadow-[0_0_14px_rgba(212,175,55,0.35)] -z-10"
+                    className="absolute -inset-2 rounded-full bg-gradient-to-b from-indigo-400/25 via-violet-400/15 to-white/25 dark:from-indigo-400/30 dark:via-violet-500/20 dark:to-transparent border border-indigo-400/45 dark:border-indigo-300/35 shadow-[0_0_16px_rgba(99,102,241,0.28)] -z-10"
                   />
                 )}
 
                 {/* Tactile Icon */}
                 <div className="relative flex items-center justify-center">
                   {isPendingNav ? (
-                    <Loader2 className="w-5 h-5 text-gold animate-spin" />
+                    <Loader2 className="w-5 h-5 text-indigo-600 dark:text-indigo-300 animate-spin" />
                   ) : (
                     <Icon
                       className={`w-5 h-5 transition-colors duration-200 ${
                         isActive
-                          ? 'text-gold-dark dark:text-gold'
-                          : 'text-stone-500 dark:text-museum-secondary hover:text-stone-800 dark:hover:text-parchment'
+                          ? 'text-indigo-600 dark:text-indigo-300'
+                          : 'text-slate-500 dark:text-slate-300/75 hover:text-slate-900 dark:hover:text-white'
                       }`}
                       strokeWidth={isActive ? 2.3 : 1.8}
                     />
                   )}
 
                   {dest.badge && !isPendingNav && (
-                    <span className="absolute -top-0.5 -end-1 w-2 h-2 rounded-full bg-gold shadow-[0_0_6px_#D4AF37]" />
+                    <span className="absolute -top-0.5 -end-1 w-2 h-2 rounded-full bg-indigo-500 shadow-[0_0_6px_rgba(99,102,241,0.8)]" />
                   )}
                 </div>
 
-                {/* Active Micro Gold Dot Indicator Centered Under Icon */}
+                {/* Active Micro Dot Indicator Centered Under Icon */}
                 {(isActive || isPendingNav) && (
                   <motion.span
                     layoutId="active-dot"
-                    className="w-1 h-1 rounded-full bg-gold shadow-[0_0_6px_#D4AF37] mt-0.5"
+                    className="w-1 h-1 rounded-full bg-indigo-600 dark:bg-indigo-300 shadow-[0_0_8px_rgba(99,102,241,0.85)] mt-0.5"
                     transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                   />
                 )}

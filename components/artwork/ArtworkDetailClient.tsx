@@ -155,11 +155,11 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
   }
 
   return (
-    <div className="flex flex-col gap-10 sm:gap-14 w-full pb-32 safe-bottom">
+    <div className="flex flex-col gap-8 sm:gap-14 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
       {/* Archival Breadcrumb & Navigation Bar */}
       <nav
         aria-label="Breadcrumb Navigation"
-        className="flex items-center justify-between border-b border-museum-divider pb-4 pt-2 print:hidden"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-museum-divider pb-4 pt-2 print:hidden"
       >
         <Link
           href="/"
@@ -219,29 +219,29 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
       <section className="w-full flex flex-col gap-3">
         {/* Stage Toggle if 3D model is present */}
         {artwork.has3DModel && resolvedModelUrl && (
-          <div className="flex items-center justify-between border-b border-museum-border/40 pb-2.5 print:hidden">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between border-b border-museum-border/40 pb-2.5 print:hidden w-full max-w-full">
+            <div className="w-full sm:w-auto flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar px-0.5">
               <button
                 onClick={() => setStageMode('3d')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all ${
                   stageMode === '3d'
                     ? 'bg-gold text-obsidian shadow-gold-glow'
                     : 'text-museum-secondary hover:text-parchment bg-white/5'
                 }`}
               >
-                <Box className="w-3.5 h-3.5" />
+                <Box className="w-3.5 h-3.5 shrink-0" />
                 <span>{locale === 'ckb' ? 'سکانی ۳D و AR' : '3D & AR Inspection'}</span>
               </button>
 
               <button
                 onClick={() => setStageMode('parallax')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all ${
                   stageMode === 'parallax'
                     ? 'bg-gold text-obsidian shadow-gold-glow'
                     : 'text-museum-secondary hover:text-parchment bg-white/5'
                 }`}
               >
-                <Layers className="w-3.5 h-3.5" />
+                <Layers className="w-3.5 h-3.5 shrink-0" />
                 <span>{locale === 'ckb' ? 'کانڤاسی ۲.٥D قووڵایی' : '2.5D Parallax View'}</span>
               </button>
             </div>
@@ -331,7 +331,7 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-parchment-pure leading-tight font-serif">
+            <h1 className="text-xl sm:text-4xl md:text-5xl font-bold text-parchment-pure leading-tight font-serif break-words whitespace-normal">
               {title}
             </h1>
 
@@ -349,8 +349,8 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
           </div>
 
           {/* Curatorial Short Inscription */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-obsidian-surface/60 border border-museum-border backdrop-blur-xl">
-            <h2 className="text-xs font-semibold text-gold tracking-widest uppercase font-serif mb-4 flex items-center gap-2">
+          <div className="p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-2xl shadow-glass-card dark:shadow-glass-dark">
+            <h2 className="text-xs font-semibold text-indigo-600 dark:text-indigo-300 tracking-widest uppercase font-serif mb-4 flex items-center gap-2">
               <Sparkles className="w-4 h-4" />
               <span>
                 {locale === 'ckb' ? 'دەقی شیکاریی مۆزەخانەیی' : locale === 'ar' ? 'القراءة النقدية والتوثيق' : 'Curatorial Inscription'}
@@ -363,7 +363,7 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
 
           {/* Long-form Curatorial Essay (Modular: Rendered if provided) */}
           {curatorialEssay && (
-            <div className="p-6 sm:p-8 rounded-3xl bg-obsidian-surface/70 border border-gold/30 backdrop-blur-xl flex flex-col gap-4">
+            <div className="p-6 sm:p-8 rounded-3xl bg-white/60 dark:bg-[#131834]/60 border border-white/65 dark:border-indigo-300/25 backdrop-blur-2xl shadow-glass-card dark:shadow-glass-dark flex flex-col gap-4">
               <div className="flex items-center justify-between border-b border-museum-divider pb-3">
                 <h3 className="text-xs font-bold text-gold tracking-widest uppercase font-serif flex items-center gap-2">
                   <BookOpen className="w-4 h-4" />

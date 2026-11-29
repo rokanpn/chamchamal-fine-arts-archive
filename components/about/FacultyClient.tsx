@@ -28,15 +28,15 @@ export function FacultyClient() {
   const sortedFaculty = [...faculty].sort((a, b) => a.order - b.order);
 
   return (
-    <div className="flex flex-col gap-12 sm:gap-16 w-full pb-32 safe-bottom">
+    <div className="flex flex-col gap-8 sm:gap-16 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
       {/* Header Banner */}
-      <section className="relative pt-6 sm:pt-10 flex flex-col items-center text-center max-w-4xl mx-auto">
+      <section className="relative pt-4 sm:pt-10 flex flex-col items-center text-center w-full max-w-4xl mx-auto px-1 sm:px-6">
         <div
           dir={isRTL ? 'rtl' : 'ltr'}
-          className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-2xl sm:rounded-full bg-gold/10 border border-gold/30 text-gold-dark dark:text-gold-light text-xs sm:text-sm font-medium tracking-wide mb-3 sm:mb-4 shadow-gold-glow max-w-full text-right"
+          className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-2xl sm:rounded-full bg-gold/10 border border-gold/30 text-gold-dark dark:text-gold-light text-[11px] sm:text-sm font-medium tracking-wide mb-3 sm:mb-4 shadow-gold-glow max-w-full text-center"
         >
           <Building2 className="w-3.5 h-3.5 text-gold shrink-0" />
-          <span className="whitespace-normal text-right leading-relaxed">
+          <span className="whitespace-normal break-words text-center leading-relaxed">
             {locale === 'ckb'
               ? 'دەستەی کارگێڕی و مامۆستایانی پەیمانگە'
               : locale === 'ar'
@@ -48,8 +48,7 @@ export function FacultyClient() {
         {/* Title Container */}
         <div className="w-full overflow-visible">
           <h1
-            style={{ paddingTop: '0.5em', marginTop: '-0.5em', overflow: 'visible', lineHeight: '1.8' }}
-            className="text-2xl sm:text-4xl md:text-6xl font-bold text-stone-900 dark:text-parchment-pure text-balance overflow-visible font-serif"
+            className="text-xl sm:text-3xl md:text-5xl font-bold text-stone-900 dark:text-parchment-pure text-balance font-serif leading-relaxed break-words whitespace-normal"
           >
             {locale === 'ckb'
               ? 'سەرکردایەتی و مامۆستایانی پەیمانگە'
@@ -59,7 +58,7 @@ export function FacultyClient() {
           </h1>
         </div>
 
-        <p className="mt-4 text-sm sm:text-base text-museum-secondary max-w-2xl leading-relaxed">
+        <p className="mt-2 sm:mt-4 text-xs sm:text-sm md:text-base text-museum-secondary w-full max-w-2xl leading-relaxed break-words whitespace-normal px-1 sm:px-0">
           {locale === 'ckb'
             ? 'ڕێبەران، مامۆستایان و کەسایەتییە ئەکادیمیانەی کە بەرپرسیارن لە پەروەردەکردنی نەوەکانی داهاتووی هونەری کوردی لە پەیمانگەی هونەرە جوانەکانی چەمچەماڵ.'
             : locale === 'ar'
@@ -69,7 +68,7 @@ export function FacultyClient() {
 
         {/* Dean's Welcome Quote Card */}
         {sortedFaculty[0] && (
-          <div className="mt-10 p-6 sm:p-8 rounded-3xl bg-white dark:bg-gradient-to-r dark:from-obsidian-surface dark:via-[#15151c] dark:to-obsidian-surface border border-stone-200/80 dark:border-gold/40 shadow-sm dark:shadow-gold-glow max-w-3xl w-full text-start flex flex-col sm:flex-row items-center sm:items-start gap-6">
+          <div className="mt-8 sm:mt-10 p-4 sm:p-8 rounded-3xl bg-white/60 dark:bg-[#131834]/60 border border-white/70 dark:border-indigo-300/25 shadow-glass-card dark:shadow-glass-dark backdrop-blur-2xl max-w-3xl w-full text-start flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 border-2 border-gold/50 shadow-art-card">
               <SafeImage
                 src={sortedFaculty[0].avatarUrl}
@@ -102,14 +101,14 @@ export function FacultyClient() {
       </section>
 
       {/* Faculty Directory Grid */}
-      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8 w-full">
         {sortedFaculty.map((member, idx) => (
           <motion.div
             key={member.id}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.08 }}
-            className="group relative rounded-3xl bg-white dark:bg-obsidian-surface/80 border border-stone-200/80 dark:border-museum-border hover:border-gold/50 dark:hover:border-gold/50 transition-all duration-300 shadow-sm dark:shadow-art-card flex flex-col overflow-hidden"
+            className="group relative min-w-0 rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark backdrop-blur-2xl flex flex-col overflow-hidden"
           >
             {/* Portrait Cover */}
             <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100 dark:bg-obsidian-elevated">

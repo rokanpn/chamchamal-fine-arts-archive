@@ -9,6 +9,7 @@ export type ArtworkDepartment = 'painting' | 'sculpture' | 'ceramics';
 export interface CuratorUser {
   id: string;
   name: string;
+  email?: string;
   role: string;
   department: string;
   avatarUrl: string;

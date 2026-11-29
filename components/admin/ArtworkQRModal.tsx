@@ -236,14 +236,14 @@ export function ArtworkQRModal({ artwork, isOpen, onClose }: ArtworkQRModalProps
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 print:p-0 print:static print:inset-auto">
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 print:p-0 print:static print:inset-auto">
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-black/85 backdrop-blur-2xl print:hidden"
+          className="absolute inset-0 bg-black/70 backdrop-blur-sm print:hidden"
         />
 
         {/* Modal Window */}
@@ -252,7 +252,7 @@ export function ArtworkQRModal({ artwork, isOpen, onClose }: ArtworkQRModalProps
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.93, y: 20 }}
           transition={{ type: 'spring', damping: 26, stiffness: 340 }}
-          className="relative w-full max-w-xl max-h-[92vh] rounded-3xl bg-obsidian-surface border border-gold/40 shadow-art-card flex flex-col z-10 overflow-hidden print:w-full print:max-w-none print:shadow-none print:border-none print:bg-white print:text-black print:rounded-none print:p-0 print:m-0"
+          className="relative w-full max-w-2xl max-h-[88vh] rounded-2xl bg-obsidian-surface border border-gold/40 shadow-art-card flex flex-col z-10 overflow-hidden print:w-full print:max-w-none print:shadow-none print:border-none print:bg-white print:text-black print:rounded-none print:p-0 print:m-0"
         >
           {/* Header */}
           <div className="px-6 py-4 border-b border-museum-divider bg-black/40 flex items-center justify-between print:hidden">

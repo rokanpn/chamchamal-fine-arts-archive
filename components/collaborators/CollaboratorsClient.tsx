@@ -42,15 +42,15 @@ export function CollaboratorsClient() {
   ];
 
   return (
-    <div className="flex flex-col gap-12 sm:gap-16 w-full pb-32 safe-bottom">
+    <div className="flex flex-col gap-8 sm:gap-16 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
       {/* Header Banner */}
-      <section className="relative pt-6 sm:pt-10 flex flex-col items-center text-center max-w-4xl mx-auto px-2 sm:px-4 overflow-visible">
+      <section className="relative pt-4 sm:pt-10 flex flex-col items-center text-center w-full max-w-4xl mx-auto px-1 sm:px-6 overflow-visible">
         <div
           dir={isRTL ? 'rtl' : 'ltr'}
-          className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-2xl sm:rounded-full bg-gold/10 border border-gold/30 text-gold-dark dark:text-gold-light text-xs sm:text-sm font-medium tracking-wide mb-3 sm:mb-4 shadow-gold-glow max-w-full text-right"
+          className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-2xl sm:rounded-full bg-gold/10 border border-gold/30 text-gold-dark dark:text-gold-light text-[11px] sm:text-sm font-medium tracking-wide mb-3 sm:mb-4 shadow-gold-glow max-w-full text-center"
         >
           <Globe className="w-3.5 h-3.5 text-gold shrink-0" />
-          <span className="whitespace-normal text-right leading-relaxed">
+          <span className="whitespace-normal break-words text-center leading-relaxed">
             {locale === 'ckb'
               ? 'هونەرمەندانی میوان و هاوبەشە ئەکادیمییەکان'
               : locale === 'ar'
@@ -62,8 +62,7 @@ export function CollaboratorsClient() {
         {/* Title Container */}
         <div className="w-full overflow-visible">
           <h1
-            style={{ paddingTop: '0.5em', marginTop: '-0.5em', overflow: 'visible', lineHeight: '1.8' }}
-            className="text-2xl sm:text-4xl md:text-6xl font-bold text-stone-900 dark:text-parchment-pure text-balance overflow-visible font-serif"
+            className="text-xl sm:text-3xl md:text-5xl font-bold text-stone-900 dark:text-parchment-pure text-balance font-serif leading-relaxed break-words whitespace-normal"
           >
             {locale === 'ckb'
               ? 'پردی دیالۆگی هونەری و هاوبەشییەکان'
@@ -73,7 +72,7 @@ export function CollaboratorsClient() {
           </h1>
         </div>
 
-        <p className="mt-2 sm:mt-4 text-xs sm:text-base text-stone-600 dark:text-museum-secondary max-w-2xl leading-relaxed text-balance">
+        <p className="mt-2 sm:mt-4 text-xs sm:text-sm md:text-base text-stone-600 dark:text-museum-secondary w-full max-w-2xl leading-relaxed break-words whitespace-normal text-balance px-1 sm:px-0">
           {locale === 'ckb'
             ? 'تۆماری مێژوویی ئەو شێوەکار، پەیکەرساز، توێژەر و مامۆستا نێودەوڵەتییانەی کە ماستەرکلاس، ئیقامەی هونەری و پڕۆژەی هاوبەشیان لەگەڵ قوتابیانی پەیمانگەی چەمچەماڵ ئەنجامداوە.'
             : locale === 'ar'
@@ -82,7 +81,7 @@ export function CollaboratorsClient() {
         </p>
 
         {/* Filter Tab Pills */}
-        <div className="flex items-center gap-2 mt-8 overflow-x-auto pb-2 sm:pb-0 scrollbar-none no-scrollbar max-w-full">
+        <div className="w-full max-w-full flex flex-nowrap sm:flex-wrap sm:justify-center items-center gap-2 mt-5 sm:mt-8 overflow-x-auto pb-2 sm:pb-0 scrollbar-none no-scrollbar px-1">
           {filterTabs.map((tab) => {
             const isSelected = activeFilter === tab.key;
             const label = tab?.label?.[locale] || tab?.label?.ckb || tab?.label?.en || '';
@@ -90,10 +89,10 @@ export function CollaboratorsClient() {
               <button
                 key={tab.key}
                 onClick={() => setActiveFilter(tab.key as any)}
-                className={`px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap ${
+                className={`px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap active:scale-95 ${
                   isSelected
-                    ? 'bg-gold text-stone-950 shadow-gold-glow font-bold'
-                    : 'bg-stone-100 dark:bg-obsidian-surface border border-stone-200 dark:border-museum-border text-stone-600 dark:text-museum-secondary hover:text-stone-900 dark:hover:text-parchment'
+                    ? 'bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 text-white shadow-indigo-glow font-bold'
+                    : 'bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white backdrop-blur-xl'
                 }`}
               >
                 {label}
@@ -104,14 +103,14 @@ export function CollaboratorsClient() {
       </section>
 
       {/* Collaborators Timeline / Card Grid */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-8 w-full">
         {filteredCollaborators.map((collaborator, idx) => (
           <motion.div
             key={collaborator.id}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.08 }}
-            className="group rounded-3xl bg-white dark:bg-obsidian-surface/80 border border-stone-200/80 dark:border-museum-border hover:border-gold/50 dark:hover:border-gold/50 transition-all duration-300 shadow-sm dark:shadow-art-card p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden relative"
+            className="group min-w-0 rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark backdrop-blur-2xl p-4 sm:p-8 flex flex-col justify-between gap-5 sm:gap-6 overflow-hidden relative"
           >
             {/* Top Card Bar: Avatar & Titles */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -156,7 +155,7 @@ export function CollaboratorsClient() {
                 {collaborator?.bio?.[locale] || collaborator?.bio?.ckb || collaborator?.bio?.en || ''}
               </p>
 
-              <div className="p-4 rounded-2xl bg-black/40 border border-museum-border/60 text-museum-secondary">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-white/50 dark:bg-slate-950/50 border border-white/60 dark:border-white/10 text-slate-600 dark:text-indigo-100/75">
                 <span className="text-gold font-semibold block mb-1 text-[11px] uppercase tracking-wider font-mono">
                   {locale === 'ckb' ? 'دەستکەوتی هاوبەشی لە پەیمانگە:' : 'Collaboration Dossier:'}
                 </span>

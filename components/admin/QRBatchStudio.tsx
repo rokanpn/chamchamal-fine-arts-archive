@@ -20,9 +20,10 @@ import {
 
 interface QRBatchStudioProps {
   artworks: Artwork[];
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
-export function QRBatchStudio({ artworks }: QRBatchStudioProps) {
+export function QRBatchStudio({ artworks, onNotify }: QRBatchStudioProps) {
   const { locale, isRTL } = useLanguage();
   const [selectedIds, setSelectedIds] = useState<string[]>(
     artworks.slice(0, 4).map((a) => a.id)
@@ -38,12 +39,19 @@ export function QRBatchStudio({ artworks }: QRBatchStudioProps) {
   const handleSelectAll = () => {
     if (selectedIds.length === artworks.length) {
       setSelectedIds([]);
+      if (onNotify) onNotify(locale === 'ckb' ? 'هەموو پلاتەکان لابران' : 'Deselected all plaques');
     } else {
       setSelectedIds(artworks.map((a) => a.id));
+      if (onNotify) onNotify(locale === 'ckb' ? `هەموو (${artworks.length}) پلاتەکان دیاریکران` : `Selected all ${artworks.length} plaques`);
     }
   };
 
   const handlePrint = () => {
+    if (selectedArtworks.length === 0) {
+      if (onNotify) onNotify(locale === 'ckb' ? 'سەرەتا لانیکەم پلاتێک هەڵبژێرە!' : 'Select at least one plaque first!', 'error');
+      return;
+    }
+    if (onNotify) onNotify(locale === 'ckb' ? 'پەنجەرەی چاپکردن کرایەوە...' : 'Opening print dialog...');
     if (typeof window !== 'undefined') {
       window.print();
     }
@@ -52,9 +60,9 @@ export function QRBatchStudio({ artworks }: QRBatchStudioProps) {
   const selectedArtworks = artworks.filter((a) => selectedIds.includes(a.id));
 
   return (
-    <div className="flex flex-col gap-8 w-full">
+    <div className="flex flex-col gap-6 w-full">
       {/* Control Ribbon (Hidden during printing) */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-obsidian-surface/80 border border-museum-border flex flex-wrap items-center justify-between gap-4 print:hidden">
+      <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#121629] border border-slate-200 dark:border-white/10 shadow-md flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div className="flex flex-col">
           <h2 className="text-base sm:text-lg font-bold text-parchment-pure flex items-center gap-2">
             <QrCode className="w-5 h-5 text-gold" />

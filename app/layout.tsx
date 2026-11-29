@@ -5,6 +5,7 @@ import { LanguageProvider } from '@/context/LanguageContext';
 import { ArchiveProvider } from '@/context/ArchiveContext';
 import { NavigationTransitionProvider } from '@/context/NavigationTransitionContext';
 import { AppShell } from '@/components/layout/AppShell';
+import { SplashScreen } from '@/components/ui/SplashScreen';
 
 // Primary typography variables for bi-directional Kurdish, Arabic & Latin editorial styles
 const vazirmatn = { variable: 'var(--font-vazirmatn)' };
@@ -19,7 +20,10 @@ export const fetchCache = 'force-no-store';
 
 // PWA Viewport Configuration: 100dvh optimization & notch safe-area
 export const viewport: Viewport = {
-  themeColor: '#F8F7F4',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F4F7FF' },
+    { media: '(prefers-color-scheme: dark)', color: '#080B1A' },
+  ],
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -66,11 +70,12 @@ export default function RootLayout({
       className={`${vazirmatn.variable} ${cormorant.variable} ${cinzel.variable} ${inter.variable}`}
       suppressHydrationWarning
     >
-      <body className="bg-obsidian text-parchment font-kurdish antialiased min-h-screen selection:bg-gold/30 selection:text-gold-shimmer">
+      <body className="bg-transparent text-parchment font-kurdish antialiased min-h-screen selection:bg-indigo-500/20 selection:text-indigo-900 dark:selection:bg-indigo-400/30 dark:selection:text-indigo-100">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <LanguageProvider>
             <ArchiveProvider>
               <NavigationTransitionProvider>
+                <SplashScreen />
                 <AppShell>
                   {children}
                 </AppShell>

@@ -103,18 +103,18 @@ export function Navbar() {
 
   return (
     <header className="fixed top-1.5 inset-x-2 sm:top-4 sm:inset-x-5 md:inset-x-8 z-50 max-w-7xl mx-auto print:hidden">
-      {/* Premium 3D-Effect Museum Glassmorphism Navigation Capsule */}
+      {/* Premium Soft iOS Glassmorphism Navigation Capsule */}
       <nav
         aria-label="Main Navigation"
         className={`relative flex items-center justify-between h-13 sm:h-14 md:h-16 px-2.5 sm:px-5 py-1.5 sm:py-2.5 rounded-full backdrop-blur-2xl transition-all duration-500 ${
           scrolled
-            ? 'bg-white/90 dark:bg-black/75 border border-stone-200/90 dark:border-t-white/10 dark:border-b-gold/20 dark:border-x-white/[0.04] shadow-[0_16px_40px_-8px_rgba(0,0,0,0.12),0_0_20px_rgba(212,175,55,0.1)] dark:shadow-[0_16px_50px_-8px_rgba(0,0,0,0.95),0_0_30px_rgba(212,175,55,0.12)]'
-            : 'bg-white/80 dark:bg-black/55 border border-stone-200/70 dark:border-t-white/10 dark:border-b-gold/20 dark:border-x-white/[0.04] shadow-[0_10px_30px_-8px_rgba(0,0,0,0.08),0_0_15px_rgba(212,175,55,0.06)] dark:shadow-[0_12px_40px_-8px_rgba(0,0,0,0.85),0_0_25px_rgba(212,175,55,0.08)]'
+            ? 'bg-white/70 dark:bg-[#11162E]/75 border border-white/70 dark:border-indigo-300/20 shadow-glass-nav dark:shadow-glass-dark'
+            : 'bg-white/60 dark:bg-[#11162E]/60 border border-white/60 dark:border-white/15 shadow-glass-card dark:shadow-glass-dark'
         }`}
       >
         {/* Specular Edge Highlights */}
-        <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-stone-400/20 dark:via-white/25 to-transparent pointer-events-none" />
-        <div className="absolute inset-x-12 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-gold/30 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/80 dark:via-indigo-300/30 to-transparent pointer-events-none" />
+        <div className="absolute inset-x-12 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-indigo-400/25 to-transparent pointer-events-none" />
 
         {/* 1. Left: Official Dynamic Logo & Official Typography */}
         <a
@@ -183,7 +183,7 @@ export function Navbar() {
         </a>
 
         {/* 3. Center: Interactive Navigation Anchors (Desktop) */}
-        <div className="hidden lg:flex items-center gap-1 px-2 py-1 rounded-full bg-obsidian-elevated/40 border border-white/[0.04] backdrop-blur-md shadow-inner">
+        <div className="hidden lg:flex items-center gap-1 px-2 py-1 rounded-full bg-white/45 dark:bg-[#171E3E]/55 border border-white/60 dark:border-white/10 backdrop-blur-xl shadow-inner-glow">
           {navLinks.map((link) => {
             const Icon = link.icon;
             const isPendingNav = navigatingHref === link.href;
@@ -210,27 +210,27 @@ export function Navbar() {
                   transition={{ type: 'spring', stiffness: 500, damping: 25 }}
                   className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${
                     link.isActive || isPendingNav
-                      ? 'text-parchment-pure font-bold'
-                      : 'text-parchment-muted hover:text-parchment'
+                      ? 'text-indigo-950 dark:text-white font-bold'
+                      : 'text-slate-600 hover:text-slate-950 dark:text-indigo-100/75 dark:hover:text-white'
                   }`}
                 >
-                  {/* Amber glowing feedback dot when active or navigating */}
+                  {/* Luminous feedback dot when active or navigating */}
                   {isPendingNav ? (
-                    <Loader2 className="w-3 h-3 text-gold animate-spin shrink-0" />
+                    <Loader2 className="w-3 h-3 text-indigo-500 dark:text-indigo-300 animate-spin shrink-0" />
                   ) : link.isActive ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-gold shadow-[0_0_6px_#D4AF37] animate-pulse shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 dark:bg-indigo-300 shadow-[0_0_8px_rgba(99,102,241,0.8)] animate-pulse shrink-0" />
                   ) : link.hasPulse ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-gold/50 group-hover/link:bg-gold shrink-0 transition-colors" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400/60 group-hover/link:bg-indigo-500 shrink-0 transition-colors" />
                   ) : null}
 
                   <span>{link.label}</span>
                 </motion.div>
 
-                {/* Thread-Like Horizontal Gold Under-Indicator */}
+                {/* Thread-Like Horizontal Pastel Under-Indicator */}
                 {link.isActive && (
                   <motion.div
                     layoutId="navbar-under-indicator"
-                    className="absolute -bottom-1 inset-x-2.5 h-[2px] bg-gradient-to-r from-transparent via-gold to-transparent rounded-full shadow-[0_0_8px_rgba(212,175,55,0.9)]"
+                    className="absolute -bottom-1 inset-x-2.5 h-[2px] bg-gradient-to-r from-transparent via-indigo-500 dark:via-indigo-300 to-transparent rounded-full shadow-[0_0_8px_rgba(99,102,241,0.7)]"
                     transition={{
                       type: 'spring',
                       stiffness: 400,
@@ -249,7 +249,7 @@ export function Navbar() {
           <div
             role="radiogroup"
             aria-label="Language and Direction Selector"
-            className="relative hidden sm:flex items-center p-1 rounded-full bg-stone-100/80 dark:bg-black/40 border border-stone-200/80 dark:border-white/5 backdrop-blur-xl shadow-sm dark:shadow-glass-pill"
+            className="relative hidden sm:flex items-center p-1 rounded-full bg-white/50 dark:bg-[#171E3E]/60 border border-white/60 dark:border-white/15 backdrop-blur-xl shadow-glass-pill"
           >
             <div className="sr-only">Current Language: {locale}</div>
 
@@ -268,11 +268,11 @@ export function Navbar() {
                   }}
                   className={`relative z-10 px-2.5 sm:px-3 py-1 rounded-full text-xs font-medium transition-colors duration-200 select-none cursor-pointer active:scale-95 ${
                     isSelected
-                      ? 'text-stone-900 dark:text-parchment-pure font-bold'
-                      : 'text-stone-600 hover:text-stone-900 dark:text-museum-secondary dark:hover:text-parchment'
+                      ? 'text-indigo-950 dark:text-white font-bold'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-indigo-200/70 dark:hover:text-white'
                   }`}
                 >
-                  {/* Sliding Frosted Gold Pill */}
+                  {/* Sliding Frosted Pastel Pill */}
                   {isSelected && (
                     <motion.div
                       layoutId="active-language-pill"
@@ -281,7 +281,7 @@ export function Navbar() {
                         stiffness: 420,
                         damping: 32,
                       }}
-                      className="absolute inset-0 rounded-full bg-gradient-to-r from-gold/30 via-gold/20 to-gold/30 border border-gold/50 shadow-[0_0_12px_rgba(212,175,55,0.28),inset_0_1px_1px_rgba(255,255,255,0.2)] -z-10"
+                      className="absolute inset-0 rounded-full bg-gradient-to-r from-indigo-500/20 via-violet-400/20 to-sky-400/20 dark:from-indigo-400/30 dark:via-violet-500/25 dark:to-sky-400/25 border border-indigo-400/40 dark:border-indigo-300/40 shadow-[0_2px_12px_rgba(99,102,241,0.2)] -z-10"
                     />
                   )}
                   <span className="inline-block">{lang.label}</span>
@@ -296,7 +296,7 @@ export function Navbar() {
             onClick={toggleTheme}
             aria-label={isDark ? 'گۆڕین بۆ دۆخی ڕۆژ (Light Mode)' : 'گۆڕین بۆ دۆخی شەو (Dark Mode)'}
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="relative p-1.5 sm:p-2.5 rounded-full bg-stone-100/90 dark:bg-black/40 hover:bg-gold/15 dark:hover:bg-gold/15 border border-stone-200/90 dark:border-white/10 text-stone-700 dark:text-parchment hover:text-gold-dark dark:hover:text-gold transition-all duration-300 shadow-sm focus:outline-none cursor-pointer active:scale-95 group shrink-0"
+            className="relative p-1.5 sm:p-2.5 rounded-full bg-white/55 dark:bg-white/[0.06] hover:bg-white/80 dark:hover:bg-white/15 border border-white/60 dark:border-white/15 text-slate-700 dark:text-indigo-100 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all duration-300 shadow-sm focus:outline-none cursor-pointer active:scale-95 group shrink-0 backdrop-blur-xl"
           >
             <span className="sr-only">Toggle theme</span>
             <AnimatePresence mode="wait" initial={false}>
@@ -328,11 +328,11 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-1.5 sm:p-2 rounded-full bg-stone-100/90 dark:bg-white/5 hover:bg-stone-200/80 dark:hover:bg-white/10 active:scale-95 border border-stone-200/90 dark:border-white/10 text-stone-700 dark:text-parchment hover:text-gold-dark dark:hover:text-gold transition-all focus:outline-none cursor-pointer"
+            className="lg:hidden p-1.5 sm:p-2 rounded-full bg-white/55 dark:bg-white/[0.06] hover:bg-white/80 dark:hover:bg-white/15 active:scale-95 border border-white/60 dark:border-white/15 text-slate-700 dark:text-indigo-100 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all focus:outline-none cursor-pointer backdrop-blur-xl"
             aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
             aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5 text-gold" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5" />}
+            {mobileMenuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-300" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5" />}
           </button>
         </div>
       </nav>
@@ -345,7 +345,7 @@ export function Navbar() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-            className="lg:hidden mt-2 p-4 rounded-3xl bg-white/95 dark:bg-black/85 backdrop-blur-3xl border border-stone-200/90 dark:border-gold/30 shadow-[0_20px_60px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.9),0_0_30px_rgba(212,175,55,0.15)] flex flex-col gap-4 overflow-hidden"
+            className="lg:hidden mt-2 p-4 rounded-3xl bg-white/75 dark:bg-[#0F142C]/85 backdrop-blur-3xl border border-white/70 dark:border-indigo-300/20 shadow-glass-card-hover dark:shadow-glass-dark flex flex-col gap-4 overflow-hidden"
           >
             {/* Mobile Header Medallion with dynamic logo */}
             <div className="flex items-center justify-between border-b border-stone-200/80 dark:border-museum-divider pb-3">
@@ -395,25 +395,25 @@ export function Navbar() {
                     onPointerDown={() => prefetch(link.href)}
                     className={`flex items-center justify-between p-3 rounded-2xl transition-all cursor-pointer active:scale-95 ${
                       link.isActive || isPendingNav
-                        ? 'bg-gold/15 text-gold-dark dark:text-gold border border-gold/40 shadow-sm dark:shadow-[0_0_14px_rgba(212,175,55,0.2)]'
-                        : 'text-stone-700 dark:text-parchment-muted hover:text-stone-950 dark:hover:text-parchment hover:bg-stone-100/80 dark:hover:bg-white/5 border border-transparent'
+                        ? 'bg-indigo-500/12 dark:bg-indigo-400/20 text-indigo-700 dark:text-indigo-200 border border-indigo-400/35 shadow-sm'
+                        : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5 border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                        link.isActive ? 'bg-gold text-obsidian font-bold shadow-gold-glow' : 'bg-stone-200/60 dark:bg-white/5 text-stone-600 dark:text-museum-secondary'
+                        link.isActive ? 'bg-gradient-to-br from-indigo-500 to-violet-500 text-white font-bold shadow-indigo-glow' : 'bg-white/70 dark:bg-white/5 text-slate-600 dark:text-indigo-200/70'
                       }`}>
-                        {isPendingNav ? <Loader2 className="w-4 h-4 animate-spin text-gold" /> : <Icon className="w-4 h-4" />}
+                        {isPendingNav ? <Loader2 className="w-4 h-4 animate-spin text-indigo-500" /> : <Icon className="w-4 h-4" />}
                       </div>
                       <span className="text-sm font-semibold">{link.label}</span>
                     </div>
 
                     {isPendingNav ? (
-                      <span className="text-xs font-mono text-gold animate-pulse">Loading...</span>
+                      <span className="text-xs font-mono text-indigo-600 dark:text-indigo-300 animate-pulse">Loading...</span>
                     ) : link.isActive ? (
-                      <span className="w-2 h-2 rounded-full bg-gold shadow-[0_0_6px_#D4AF37] animate-pulse" />
+                      <span className="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-300 shadow-[0_0_6px_rgba(99,102,241,0.8)] animate-pulse" />
                     ) : (
-                      <ChevronRight className="w-4 h-4 text-stone-400 dark:text-museum-caption rtl:rotate-180" />
+                      <ChevronRight className="w-4 h-4 text-slate-400 dark:text-indigo-200/40 rtl:rotate-180" />
                     )}
                   </button>
                 );
@@ -449,7 +449,7 @@ export function Navbar() {
               <span className="text-[10px] font-mono text-stone-500 dark:text-museum-secondary uppercase">
                 {locale === 'ckb' ? 'هەڵبژاردنی زمان' : 'Interface Language'}
               </span>
-              <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-stone-100/90 dark:bg-black/60 border border-stone-200/80 dark:border-white/5">
+              <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-white/55 dark:bg-[#171E3E]/65 border border-white/65 dark:border-white/10">
                 {availableLanguages.map((lang) => {
                   const isSelected = locale === lang.code;
                   return (
@@ -462,8 +462,8 @@ export function Navbar() {
                       }}
                       className={`py-2 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 ${
                         isSelected
-                          ? 'bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian shadow-gold-glow'
-                          : 'text-stone-600 dark:text-museum-secondary hover:text-stone-900 dark:hover:text-parchment'
+                          ? 'bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 text-white shadow-indigo-glow'
+                          : 'text-slate-600 dark:text-indigo-200/75 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {lang.label}

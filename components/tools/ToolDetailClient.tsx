@@ -80,11 +80,11 @@ export function ToolDetailClient({ tool: initialTool }: ToolDetailClientProps) {
   };
 
   return (
-    <div className="flex flex-col gap-10 sm:gap-14 w-full pb-32 safe-bottom">
+    <div className="flex flex-col gap-8 sm:gap-14 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
       {/* Breadcrumb Navigation & Top Action Bar */}
       <nav
         aria-label="Breadcrumb Navigation"
-        className="flex items-center justify-between border-b border-stone-200/80 dark:border-museum-divider pb-4 pt-2 print:hidden"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 dark:border-museum-divider pb-4 pt-2 print:hidden"
       >
         <Link
           href="/tools"
@@ -155,30 +155,30 @@ export function ToolDetailClient({ tool: initialTool }: ToolDetailClientProps) {
       {/* Interactive Multimedia Stage Switcher */}
       <section className="w-full flex flex-col gap-4 print:hidden">
         {/* Stage Media Selector Tabs */}
-        <div className="flex items-center justify-between border-b border-museum-border/60 pb-3">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between border-b border-museum-border/60 pb-3 w-full max-w-full">
+          <div className="w-full md:w-auto flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar px-0.5">
             <button
               onClick={() => setActiveMediaTab('3d')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all ${
                 activeMediaTab === '3d'
                   ? 'bg-gold text-obsidian shadow-gold-glow'
                   : 'text-museum-secondary hover:text-parchment bg-white/5'
               }`}
             >
-              <Box className="w-3.5 h-3.5" />
+              <Box className="w-3.5 h-3.5 shrink-0" />
               <span>{locale === 'ckb' ? 'پشکنینی ۳D و AR' : locale === 'ar' ? 'فحص ثلاثي الأبعاد AR' : '3D & AR Stage'}</span>
             </button>
 
             {tool.videoUrl && (
               <button
                 onClick={() => setActiveMediaTab('video')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all ${
                   activeMediaTab === 'video'
                     ? 'bg-gold text-obsidian shadow-gold-glow'
                     : 'text-museum-secondary hover:text-parchment bg-white/5'
                 }`}
               >
-                <Video className="w-3.5 h-3.5" />
+                <Video className="w-3.5 h-3.5 shrink-0" />
                 <span>{locale === 'ckb' ? 'فێرکاری ڤیدیۆیی' : locale === 'ar' ? 'ورشة فيديو' : 'Video Workshop'}</span>
               </button>
             )}
@@ -186,13 +186,13 @@ export function ToolDetailClient({ tool: initialTool }: ToolDetailClientProps) {
             {tool.galleryImages && tool.galleryImages.length > 0 && (
               <button
                 onClick={() => setActiveMediaTab('gallery')}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 transition-all ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all ${
                   activeMediaTab === 'gallery'
                     ? 'bg-gold text-obsidian shadow-gold-glow'
                     : 'text-museum-secondary hover:text-parchment bg-white/5'
                 }`}
               >
-                <ImageIcon className="w-3.5 h-3.5" />
+                <ImageIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>{locale === 'ckb' ? 'وێنەی ستۆدیۆ' : locale === 'ar' ? 'صور الأتيليه' : 'Studio Photos'}</span>
               </button>
             )}
@@ -311,7 +311,7 @@ export function ToolDetailClient({ tool: initialTool }: ToolDetailClientProps) {
             <span className="px-3 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-gold/15 text-gold border border-gold/30 w-fit">
               {categoryLabel}
             </span>
-            <h1 className="text-2xl sm:text-4xl font-bold text-stone-900 dark:text-parchment-pure leading-tight font-serif">
+            <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-stone-900 dark:text-parchment-pure leading-tight font-serif break-words whitespace-normal">
               {name}
             </h1>
             <p className="text-sm sm:text-base text-stone-600 dark:text-parchment-muted leading-relaxed">

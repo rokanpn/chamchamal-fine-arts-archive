@@ -39,16 +39,16 @@ export function ToolsIndexClient() {
   }, [tools, selectedCategory]);
 
   return (
-    <div className="flex flex-col gap-6 sm:gap-12 w-full pb-32 safe-bottom">
+    <div className="flex flex-col gap-6 sm:gap-12 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
       {/* Header Section */}
-      <section className="relative pt-2 sm:pt-8 flex flex-col items-center text-center max-w-3xl mx-auto px-1 sm:px-4">
+      <section className="relative pt-2 sm:pt-8 flex flex-col items-center text-center w-full max-w-3xl mx-auto px-1 sm:px-6">
         {/* Top Eyebrow Badge */}
         <div
           dir={isRTL ? 'rtl' : 'ltr'}
-          className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-2xl sm:rounded-full bg-gold/10 border border-gold/30 text-gold-dark dark:text-gold-light text-xs sm:text-sm font-medium tracking-wide mb-2 sm:mb-4 shadow-gold-glow max-w-full text-right"
+          className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-2xl sm:rounded-full bg-gold/10 border border-gold/30 text-gold-dark dark:text-gold-light text-[11px] sm:text-sm font-medium tracking-wide mb-2 sm:mb-4 shadow-gold-glow max-w-full text-center"
         >
           <Wrench className="w-3.5 h-3.5 text-gold shrink-0" />
-          <span className="whitespace-normal text-right leading-relaxed">
+          <span className="whitespace-normal break-words text-center leading-relaxed">
             {locale === 'ckb'
               ? 'کەرەستەناسی و ئامرازەکانی ئاتلیێ'
               : locale === 'ar'
@@ -60,8 +60,7 @@ export function ToolsIndexClient() {
         {/* Main Title Container */}
         <div className="w-full overflow-visible">
           <h1
-            style={{ paddingTop: '0.5em', marginTop: '-0.5em', overflow: 'visible', lineHeight: '1.8' }}
-            className="text-xl sm:text-3xl md:text-5xl font-bold text-stone-900 dark:text-parchment-pure text-balance overflow-visible"
+            className="text-xl sm:text-3xl md:text-4xl font-bold text-stone-900 dark:text-parchment-pure text-balance leading-relaxed break-words whitespace-normal"
           >
             {locale === 'ckb'
               ? 'ئامرازەکانی داهێنانی هونەری'
@@ -72,7 +71,7 @@ export function ToolsIndexClient() {
         </div>
 
         {/* Subtitle / Description */}
-        <p className="mt-2 sm:mt-4 text-[11px] sm:text-sm md:text-base text-stone-600 dark:text-museum-secondary max-w-2xl leading-relaxed text-balance line-clamp-3 sm:line-clamp-none px-2 sm:px-0">
+        <p className="mt-2 sm:mt-4 text-xs sm:text-sm md:text-base text-stone-600 dark:text-museum-secondary w-full max-w-2xl leading-relaxed break-words whitespace-normal text-balance px-1 sm:px-0">
           {locale === 'ckb'
             ? 'ڕوانگەیەکی ورد و فرەمیدیا بۆ ئەو فڵچە، قەڵەمی تاشین، قوڕی خۆماڵی، خەڵووز و ئامرازانەی کە مامۆستایان و قوتابیانی پەیمانگە شاکارەکانی پێ دەخولقێنن؛ لەگەڵ سکانی ۳D، فێرکاری ڤیدیۆیی و ڕێنمایی دەنگی.'
             : locale === 'ar'
@@ -84,7 +83,7 @@ export function ToolsIndexClient() {
         <div
           role="tablist"
           aria-label="Tool Categories"
-          className="mt-4 sm:mt-8 flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-none no-scrollbar max-w-full -mx-4 px-4 sm:mx-0 sm:px-0"
+          className="mt-5 sm:mt-8 w-full max-w-full flex flex-nowrap sm:flex-wrap sm:justify-center items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-none no-scrollbar px-1"
         >
           {TOOL_CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat.key;
@@ -96,17 +95,17 @@ export function ToolsIndexClient() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setSelectedCategory(cat.key)}
-                className={`relative px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors duration-200 select-none flex items-center gap-1.5 sm:gap-2 ${
+                className={`relative px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all duration-200 select-none flex items-center gap-1.5 sm:gap-2 active:scale-95 ${
                   isSelected
-                    ? 'text-stone-950 font-bold'
-                    : 'text-stone-700 dark:text-parchment-muted hover:text-stone-950 dark:hover:text-parchment bg-stone-100 dark:bg-obsidian-surface/60 border border-stone-200 dark:border-museum-border'
+                    ? 'text-white font-bold'
+                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-xl shadow-sm'
                 }`}
               >
                 {isSelected && (
                   <motion.div
                     layoutId="active-tool-cat-pill"
                     transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-gold via-[#E8C860] to-gold shadow-gold-glow -z-10"
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 shadow-indigo-glow -z-10"
                   />
                 )}
                 <span>{label}</span>
@@ -128,7 +127,7 @@ export function ToolsIndexClient() {
       {/* Tools Grid (2-Column Mobile, 3-Column Desktop) */}
       <motion.div
         layout
-        className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 lg:gap-8"
+        className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 lg:gap-8 w-full"
       >
         <AnimatePresence mode="popLayout">
           {filteredTools.map((tool, idx) => {
@@ -150,7 +149,7 @@ export function ToolsIndexClient() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.5, delay: (idx % 3) * 0.1 }}
-                className="group relative rounded-xl sm:rounded-3xl bg-white dark:bg-obsidian-surface/80 border border-stone-200/80 dark:border-museum-border hover:border-gold/40 shadow-sm dark:shadow-art-card flex flex-col justify-between overflow-hidden backdrop-blur-xl transition-all duration-300"
+                className="group relative min-w-0 rounded-xl sm:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark flex flex-col justify-between overflow-hidden backdrop-blur-2xl transition-all duration-300"
               >
                 <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-stone-400/20 dark:via-white/15 to-transparent pointer-events-none" />
 
@@ -292,7 +291,7 @@ export function ToolsIndexClient() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 20 }}
               transition={{ type: 'spring', damping: 26, stiffness: 340 }}
-              className="relative w-full max-w-3xl max-h-[92vh] rounded-3xl bg-obsidian-surface border border-gold/40 shadow-art-card flex flex-col z-10 overflow-hidden"
+              className="relative w-full max-w-3xl max-h-[92vh] rounded-3xl backdrop-blur-2xl bg-white/80 dark:bg-[#11162E]/85 border border-white/75 dark:border-indigo-300/25 shadow-glass-card-hover dark:shadow-glass-dark flex flex-col z-10 overflow-hidden"
             >
               {/* Modal Header */}
               <div className="px-6 py-4 border-b border-museum-divider flex items-center justify-between bg-black/40">

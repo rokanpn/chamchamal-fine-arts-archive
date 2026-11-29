@@ -1,40 +1,17 @@
 'use client';
 
-import React, { useRef, useMemo, useState, useEffect, Suspense, useCallback } from 'react';
+import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Text, useGLTF } from '@react-three/drei';
+import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { Artwork, getArtworkDepartment } from '@/data/artworks';
-import { useResolvedMediaUrl } from '@/hooks/useResolvedMediaUrl';
 import { withCacheBust } from '@/lib/cacheBust';
-
-// Configure Google Draco wasm decoder CDN for compressed 3D models
-if (typeof window !== 'undefined') {
-  try {
-    useGLTF.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.5/');
-  } catch (_) {}
-}
-
-// --- Error Boundary for GLTF Models ---
-class ModelErrorBoundary extends React.Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: any) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch(error: any) {
-    console.warn('[SculptureScene] Model failed to load, falling back to bronze sculpture placeholder:', error);
-  }
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
+import {
+  SmartGLBModel,
+  PedestalContactShadow,
+  useStaggeredProximityLoad,
+  clearHallGLBCache,
+} from './SmartGLBModel';
 
 // --- Wireframe Fallback Box ---
 function FallbackBox({ position }: { position?: [number, number, number] }) {
@@ -46,12 +23,12 @@ function FallbackBox({ position }: { position?: [number, number, number] }) {
   );
 }
 
-// --- Ultra-Crisp 4K Procedural Official Kurdistan Flag Texture ---
+// --- High-Resolution Procedural Kurdistan Flag & Woven Satin Micro-Bump Textures ---
 function createKurdistanFlagTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  // High-fidelity 4K canvas (3:2 ratio matching 3.0m x 2.0m geometry)
-  canvas.width = 4096;
-  canvas.height = 2730;
+  // Sharp 2048x1360 texture (3:2 ratio) balancing museum crispness and fast mobile GPU upload
+  canvas.width = 2048;
+  canvas.height = 1360;
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.CanvasTexture(canvas);
 
@@ -59,41 +36,68 @@ function createKurdistanFlagTexture(): THREE.CanvasTexture {
   const w = canvas.width;
   const stripeH = h / 3;
 
-  // 1. Top Red: Official Hex #ED2024
-  ctx.fillStyle = '#ED2024';
+  // 1. Deep Crimson Red (#C8102E)
+  ctx.fillStyle = '#C8102E';
   ctx.fillRect(0, 0, w, stripeH);
 
-  // 2. Middle White: Official Hex #FFFFFF
-  ctx.fillStyle = '#FFFFFF';
+  // 2. Warm Satin White (#F8F7F4)
+  ctx.fillStyle = '#F8F7F4';
   ctx.fillRect(0, stripeH, w, stripeH);
 
-  // 3. Bottom Green: Official Hex #278E43
-  ctx.fillStyle = '#278E43';
-  ctx.fillRect(0, stripeH * 2, w, stripeH);
+  // 3. Deep Emerald Green (#1C7C3B)
+  ctx.fillStyle = '#1C7C3B';
+  ctx.fillRect(0, stripeH * 2, w, h - stripeH * 2);
 
-  // 4. Center Radiant 21-Ray Golden Sun: Official Hex #FECC00 (Rojî Kurdistanê)
+  // Subtle woven silk vertical gradient across the fabric + stitched hoist sleeve seam
+  const sheenGrad = ctx.createLinearGradient(0, 0, w, h);
+  sheenGrad.addColorStop(0, 'rgba(0, 0, 0, 0.08)');
+  sheenGrad.addColorStop(0.18, 'rgba(255, 255, 255, 0.04)');
+  sheenGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.02)');
+  sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0.05)');
+  ctx.fillStyle = sheenGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Stitched hoist reinforcement band along left pole edge
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+  ctx.fillRect(0, 0, 14, h);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(18, 0);
+  ctx.lineTo(18, h);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 4. Center Radiant 21-Ray Golden Sun (#F5C400 - Rojî Kurdistanê) with subtle warm inner glow
   const cx = w / 2;
   const cy = h / 2;
-  const sunRadius = 220;
-  const rayOuter = 460;
-  const rayInner = 215;
+  const sunRadius = h * 0.148;
+  const rayOuter = h * 0.312;
+  const rayInner = sunRadius * 0.96;
   const totalRays = 21;
 
-  ctx.fillStyle = '#FECC00';
+  // Soft warm golden glow behind sun emblem
+  const glowGrad = ctx.createRadialGradient(cx, cy, sunRadius * 0.35, cx, cy, rayOuter * 1.08);
+  glowGrad.addColorStop(0, 'rgba(255, 232, 110, 0.38)');
+  glowGrad.addColorStop(0.6, 'rgba(245, 196, 0, 0.14)');
+  glowGrad.addColorStop(1, 'rgba(245, 196, 0, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, rayOuter * 1.08, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Draw 21 radiant triangular sun rays mathematically centered
+  // Sharp, mathematically centered 21 sun rays
+  ctx.fillStyle = '#F5C400';
   for (let i = 0; i < totalRays; i++) {
-    // Top ray points exactly vertical (-90 degrees)
     const angle = (i * 2 * Math.PI) / totalRays - Math.PI / 2;
-    const angleLeft = angle - (Math.PI / totalRays) * 0.95;
-    const angleRight = angle + (Math.PI / totalRays) * 0.95;
+    const angleLeft = angle - (Math.PI / totalRays) * 0.94;
+    const angleRight = angle + (Math.PI / totalRays) * 0.94;
 
     const tipX = cx + Math.cos(angle) * rayOuter;
     const tipY = cy + Math.sin(angle) * rayOuter;
-
     const baseLX = cx + Math.cos(angleLeft) * rayInner;
     const baseLY = cy + Math.sin(angleLeft) * rayInner;
-
     const baseRX = cx + Math.cos(angleRight) * rayInner;
     const baseRY = cy + Math.sin(angleRight) * rayInner;
 
@@ -105,7 +109,12 @@ function createKurdistanFlagTexture(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Draw central circular sun disc
+  // Central sun disc with subtle warm inner core gradient
+  const sunGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, sunRadius);
+  sunGrad.addColorStop(0, '#FFE047');
+  sunGrad.addColorStop(0.65, '#F5C400');
+  sunGrad.addColorStop(1, '#E5B200');
+  ctx.fillStyle = sunGrad;
   ctx.beginPath();
   ctx.arc(cx, cy, sunRadius, 0, Math.PI * 2);
   ctx.fill();
@@ -115,90 +124,131 @@ function createKurdistanFlagTexture(): THREE.CanvasTexture {
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
-  texture.anisotropy = 16;
+  texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 }
 
-// --- VIP Centerpiece: Waving Kurdistan Flag + VIP Stanchions & Velvet Ropes ---
+function createSatinWeaveBumpTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return new THREE.CanvasTexture(canvas);
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+
+  // Fine diagonal twill/satin thread pattern
+  for (let y = 0; y < size; y += 4) {
+    for (let x = 0; x < size; x += 4) {
+      const twill = ((x + y) % 8 === 0) ? 168 : ((x - y + size) % 8 === 0 ? 142 : 108);
+      ctx.fillStyle = `rgb(${twill},${twill},${twill})`;
+      ctx.fillRect(x, y, 3, 3);
+    }
+  }
+
+  const bump = new THREE.CanvasTexture(canvas);
+  bump.wrapS = THREE.RepeatWrapping;
+  bump.wrapT = THREE.RepeatWrapping;
+  bump.repeat.set(32, 22);
+  bump.needsUpdate = true;
+  return bump;
+}
+
+// --- VIP Centerpiece: Photorealistic Satin Kurdistan Flag + Polished Brass Pole & Base ---
 function VIPFlagCenterpiece() {
-  const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
+  const [textures, setTextures] = useState<{
+    map: THREE.CanvasTexture;
+    bumpMap: THREE.CanvasTexture;
+  } | null>(null);
 
   useEffect(() => {
-    const tex = createKurdistanFlagTexture();
-    setTexture(tex);
+    const map = createKurdistanFlagTexture();
+    const bumpMap = createSatinWeaveBumpTexture();
+    setTextures({ map, bumpMap });
     return () => {
-      tex.dispose();
+      map.dispose();
+      bumpMap.dispose();
     };
   }, []);
 
-  // Shared custom uniform object for GPU animation
+  // Shared custom uniform object for GPU cloth wave animation
   const customUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
-  // PBR MeshStandardMaterial modified via onBeforeCompile for realistic daylight cloth physics
+  // PBR MeshPhysicalMaterial with satin sheen, woven bump map, and layered wind shader
   const clothMaterial = useMemo(() => {
-    if (!texture) return null;
+    if (!textures) return null;
 
-    const mat = new THREE.MeshStandardMaterial({
-      map: texture,
+    const mat = new THREE.MeshPhysicalMaterial({
+      map: textures.map,
+      bumpMap: textures.bumpMap,
+      bumpScale: 0.014,
       side: THREE.DoubleSide,
-      roughness: 0.65,
-      metalness: 0.1,
+      roughness: 0.48,
+      metalness: 0.05,
+      sheen: 0.6,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color('#fff5dc'),
     });
 
-    mat.customProgramCacheKey = () => 'kurdistan_flag_gentle_breeze_v2';
+    mat.customProgramCacheKey = () => 'kurdistan_flag_satin_cloth_v3';
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = customUniforms.uTime;
-
-      // Inject uniform at top of vertex shader
       shader.vertexShader = `uniform float uTime;\n` + shader.vertexShader;
 
-      // 1. Organic gentle breeze displacement in begin_vertex
+      // 1. Layered sinusoidal wind waves: pinned rigidly at uv.x = 0, expanding toward fly edge
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
         #include <begin_vertex>
-        
-        // Pin firmly to the flagpole at left edge (uv.x = 0.0)
-        // Amplitude grows smoothly toward the fly end (uv.x = 1.0)
-        float pinWeight = smoothstep(0.0, 0.95, uv.x);
-        
-        // Multi-harmonic gentle breeze cloth physics:
-        // Wave 1: Primary diagonal wind billow (organic angled fold line)
-        float wave1 = sin(uv.x * 4.2 - uTime * 2.2 + uv.y * 1.6) * 0.16;
-        
-        // Wave 2: Secondary soft traveling ripple
-        float wave2 = cos(uv.x * 7.5 - uTime * 3.4 + uv.y * 2.8) * 0.05;
-        
-        // Wave 3: Delicate high-frequency edge flutter (strongest at trailing tip)
-        float wave3 = sin(uv.x * 12.0 - uTime * 5.0 + uv.y * 4.5) * 0.025 * pow(uv.x, 1.8);
-        
-        // Wave 4: Subtle vertical breathing swell / drape
-        float wave4 = sin(uv.x * 2.8 - uTime * 1.4) * 0.035;
-        
-        // Apply organic wave displacements
+
+        float pinWeight = smoothstep(0.0, 0.96, uv.x);
+
+        // Primary gentle museum air-current swell
+        float wave1 = sin(uv.x * 4.4 - uTime * 2.1 + uv.y * 1.45) * 0.15;
+
+        // Secondary diagonal cloth ripple
+        float wave2 = cos(uv.x * 8.2 - uTime * 3.3 + uv.y * 3.1) * 0.048;
+
+        // Delicate high-frequency trailing tip flutter
+        float wave3 = sin(uv.x * 13.0 - uTime * 4.8 + uv.y * 4.2) * 0.02 * pow(uv.x, 1.8);
+
+        // Gentle vertical cloth drape sag proportional to distance from mast
+        float drapeY = (sin(uv.x * 2.8 - uTime * 1.4) * 0.028 - 0.035) * pinWeight;
+
         transformed.z += (wave1 + wave2 + wave3) * pinWeight;
-        transformed.y += (wave4 * (1.0 - uv.y * 0.5)) * pinWeight;
+        transformed.y += drapeY * (1.0 - uv.y * 0.35);
         `
       );
 
-      // 2. Dynamic normal perturbation so rotunda daylight shines along the curving cloth folds
+      // 2. Analytic partial derivatives (dW/du, dW/dv) for crisp fold shadows & satin sheen highlights
       shader.vertexShader = shader.vertexShader.replace(
         '#include <beginnormal_vertex>',
         `
         #include <beginnormal_vertex>
-        
-        float pinWeightNorm = smoothstep(0.0, 0.95, uv.x);
-        float dWz = (cos(uv.x * 4.2 - uTime * 2.2 + uv.y * 1.6) * 4.2 * 0.16 +
-                     -sin(uv.x * 7.5 - uTime * 3.4 + uv.y * 2.8) * 7.5 * 0.05) * pinWeightNorm;
-        objectNormal = normalize(vec3(-dWz * 0.6, 0.0, 1.0));
+
+        float pNorm = smoothstep(0.0, 0.96, uv.x);
+        float dWz_dx = (
+          cos(uv.x * 4.4 - uTime * 2.1 + uv.y * 1.45) * 4.4 * 0.15
+          - sin(uv.x * 8.2 - uTime * 3.3 + uv.y * 3.1) * 8.2 * 0.048
+          + cos(uv.x * 13.0 - uTime * 4.8 + uv.y * 4.2) * 13.0 * 0.02 * pow(uv.x, 1.8)
+        ) * pNorm * 0.48;
+
+        float dWz_dy = (
+          cos(uv.x * 4.4 - uTime * 2.1 + uv.y * 1.45) * 1.45 * 0.15
+          - sin(uv.x * 8.2 - uTime * 3.3 + uv.y * 3.1) * 3.1 * 0.048
+        ) * pNorm * 0.45;
+
+        objectNormal = normalize(vec3(-dWz_dx, -dWz_dy, 1.0));
         `
       );
     };
 
     return mat;
-  }, [texture, customUniforms]);
+  }, [textures, customUniforms]);
 
   // Clean up material on unmount
   useEffect(() => {
@@ -213,6 +263,13 @@ function VIPFlagCenterpiece() {
       customUniforms.uTime.value = clock.getElapsedTime();
     }
   });
+
+  // Spatial alignment: mast & ornate base placed cleanly at POLE_X so hoisted flag frames the center
+  const POLE_X = -1.15;
+  const FLAG_WIDTH = 3.0;
+  const FLAG_HEIGHT = 2.0;
+  const FLAG_CENTER_X = POLE_X + FLAG_WIDTH / 2; // +0.35 -> hoist edge aligns cleanly at POLE_X (-1.15)
+  const FLAG_CENTER_Y = 3.25; // Top = 4.25, Bottom = 2.25
 
   // VIP Barrier Geometry Constants
   const BARRIER_RADIUS = 2.5;
@@ -253,88 +310,138 @@ function VIPFlagCenterpiece() {
 
   return (
     <group position={[0, 0, 0]}>
-      {/* ── 1. The Central Flagpole & Waving Kurdistan Flag ── */}
+      {/* ── 1. Museum-Grade Polished Brass Flagpole, Ornate Base & Satin Kurdistan Flag ── */}
       <group position={[0, 0, 0]}>
-        {/* Stepped Classical Flagpole Plinth Base */}
-        <mesh position={[0, 0.08, 0]}>
-          <cylinderGeometry args={[0.38, 0.46, 0.16, 24]} />
-          <meshStandardMaterial color="#f4efe6" roughness={0.3} metalness={0.1} />
-        </mesh>
-        <mesh position={[0, 0.18, 0]}>
-          <cylinderGeometry args={[0.26, 0.32, 0.08, 24]} />
-          <meshStandardMaterial color="#D4AF37" roughness={0.2} metalness={0.9} />
-        </mesh>
+        {/* Anchored Ornate Stepped Brass & Marble Base directly under Mast at POLE_X */}
+        <group position={[POLE_X, 0, 0]}>
+          <PedestalContactShadow position={[0, 0.004, 0]} radius={0.62} opacity={0.65} />
 
-        {/* Golden Flagpole Mast (Positioned exactly at left edge of the 3.0m flag: x = -1.5) */}
-        <mesh position={[-1.5, 2.35, 0]}>
-          <cylinderGeometry args={[0.035, 0.04, 4.7, 16]} />
-          <meshStandardMaterial color="#8C7326" roughness={0.25} metalness={0.88} />
-        </mesh>
+          {/* Lower Travertine Marble Plinth Foot */}
+          <mesh position={[0, 0.055, 0]} raycast={() => null}>
+            <cylinderGeometry args={[0.36, 0.42, 0.11, 28]} />
+            <meshStandardMaterial color="#f2ece0" roughness={0.28} metalness={0.08} />
+          </mesh>
 
-        {/* Top Golden Crown Finial Sphere */}
-        <mesh position={[-1.5, 4.72, 0]}>
-          <sphereGeometry args={[0.09, 16, 16]} />
-          <meshStandardMaterial color="#D4AF37" roughness={0.18} metalness={0.95} />
-        </mesh>
+          {/* Stepped Brushed Brass Tier 1 */}
+          <mesh position={[0, 0.145, 0]} raycast={() => null}>
+            <cylinderGeometry args={[0.25, 0.31, 0.07, 28]} />
+            <meshStandardMaterial color="#C9A24B" roughness={0.22} metalness={0.9} />
+          </mesh>
 
-        {/* Waving Flag: High-Density 128x128 Geometry for Ultra-Smooth Gentle Breeze Folds (Raycast Disabled for High Performance) */}
-        <mesh position={[0, 3.25, 0]} castShadow receiveShadow raycast={() => null}>
-          <planeGeometry args={[3.0, 2.0, 128, 128]} />
+          {/* Stepped Brushed Brass Tier 2 + Decorative Trim Ring */}
+          <mesh position={[0, 0.215, 0]} raycast={() => null}>
+            <cylinderGeometry args={[0.14, 0.21, 0.07, 28]} />
+            <meshStandardMaterial color="#b38c38" roughness={0.24} metalness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.27, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
+            <torusGeometry args={[0.08, 0.02, 12, 24]} />
+            <meshStandardMaterial color="#e0be6e" roughness={0.18} metalness={0.92} />
+          </mesh>
+
+          {/* Tapered Polished Brass Flagpole Mast */}
+          <mesh position={[0, 2.38, 0]} raycast={() => null}>
+            <cylinderGeometry args={[0.032, 0.042, 4.5, 20]} />
+            <meshStandardMaterial color="#C9A24B" roughness={0.22} metalness={0.9} />
+          </mesh>
+
+          {/* Decorative Top Collar & Golden Finial Sphere Crown */}
+          <mesh position={[0, 4.61, 0]} raycast={() => null}>
+            <cylinderGeometry args={[0.055, 0.04, 0.06, 20]} />
+            <meshStandardMaterial color="#d8b55d" roughness={0.2} metalness={0.92} />
+          </mesh>
+          <mesh position={[0, 4.71, 0]} raycast={() => null}>
+            <sphereGeometry args={[0.085, 20, 20]} />
+            <meshStandardMaterial color="#e0be6e" roughness={0.16} metalness={0.95} />
+          </mesh>
+
+          {/* Small Brass Hoist Mounting Rings attaching the left edge of the flag cleanly */}
+          {[4.2, 3.25, 2.3].map((ringY) => (
+            <group key={ringY} position={[0, ringY, 0]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
+                <torusGeometry args={[0.046, 0.008, 8, 20]} />
+                <meshStandardMaterial color="#e0be6e" roughness={0.2} metalness={0.92} />
+              </mesh>
+              <mesh position={[0.042, 0, 0]} raycast={() => null}>
+                <boxGeometry args={[0.035, 0.018, 0.014]} />
+                <meshStandardMaterial color="#C9A24B" roughness={0.24} metalness={0.9} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+
+        {/* Waving Satin Kurdistan Flag: 48x32 High-Subdivision Geometry at 60fps mobile perf */}
+        <mesh position={[FLAG_CENTER_X, FLAG_CENTER_Y, 0]} raycast={() => null}>
+          <planeGeometry args={[FLAG_WIDTH, FLAG_HEIGHT, 48, 32]} />
           {clothMaterial ? (
             <primitive object={clothMaterial} attach="material" />
           ) : (
-            <meshStandardMaterial
-              color="#ED2024"
-              roughness={0.65}
-              metalness={0.1}
+            <meshPhysicalMaterial
+              color="#C8102E"
+              roughness={0.48}
+              metalness={0.05}
+              sheen={0.6}
+              sheenRoughness={0.5}
               side={THREE.DoubleSide}
             />
           )}
         </mesh>
 
-        {/* Dedicated Warm Chandelier Spotlight shining down on the Flag */}
-        <pointLight position={[0, 5.2, 0]} intensity={32} distance={9} decay={2} color="#fff6e0" />
+        {/* Dedicated Warm Key & Rim Spotlights showcasing Flag folds & satin weave */}
+        <pointLight
+          position={[FLAG_CENTER_X, 4.6, 1.8]}
+          intensity={26}
+          distance={7.5}
+          decay={2}
+          color="#fff5df"
+        />
+        <pointLight
+          position={[FLAG_CENTER_X, 3.9, -1.6]}
+          intensity={14}
+          distance={6.5}
+          decay={2}
+          color="#ffeac7"
+        />
       </group>
 
       {/* ── 2. VIP Barrier: Golden Stanchions ── */}
       {stanchionPositions.map((pos, idx) => (
         <group key={`stanchion-${idx}`} position={[pos.x, 0, pos.z]}>
           {/* Heavy Brass Base Plinth */}
-          <mesh position={[0, 0.02, 0]}>
+          <mesh position={[0, 0.02, 0]} raycast={() => null}>
             <cylinderGeometry args={[0.16, 0.19, 0.04, 20]} />
-            <meshStandardMaterial color="#D4AF37" roughness={0.2} metalness={0.9} />
+            <meshStandardMaterial color="#C9A24B" roughness={0.22} metalness={0.9} />
           </mesh>
-          <mesh position={[0, 0.05, 0]}>
+          <mesh position={[0, 0.05, 0]} raycast={() => null}>
             <cylinderGeometry args={[0.11, 0.15, 0.03, 20]} />
-            <meshStandardMaterial color="#8C7326" roughness={0.25} metalness={0.85} />
+            <meshStandardMaterial color="#9c7b32" roughness={0.25} metalness={0.85} />
           </mesh>
 
           {/* Slender Golden Post */}
-          <mesh position={[0, STANCHION_HEIGHT / 2, 0]}>
+          <mesh position={[0, STANCHION_HEIGHT / 2, 0]} raycast={() => null}>
             <cylinderGeometry args={[0.018, 0.02, STANCHION_HEIGHT, 16]} />
-            <meshStandardMaterial color="#D4AF37" roughness={0.2} metalness={0.92} />
+            <meshStandardMaterial color="#C9A24B" roughness={0.22} metalness={0.92} />
           </mesh>
 
           {/* Rope Attachment Collar */}
-          <mesh position={[0, ROPE_COLLAR_Y, 0]}>
+          <mesh position={[0, ROPE_COLLAR_Y, 0]} raycast={() => null}>
             <cylinderGeometry args={[0.032, 0.032, 0.04, 16]} />
-            <meshStandardMaterial color="#8C7326" roughness={0.2} metalness={0.9} />
+            <meshStandardMaterial color="#9c7b32" roughness={0.2} metalness={0.9} />
           </mesh>
 
           {/* Spherical Crown Finial */}
-          <mesh position={[0, STANCHION_HEIGHT + 0.045, 0]}>
+          <mesh position={[0, STANCHION_HEIGHT + 0.045, 0]} raycast={() => null}>
             <sphereGeometry args={[0.045, 16, 16]} />
-            <meshStandardMaterial color="#D4AF37" roughness={0.18} metalness={0.95} />
+            <meshStandardMaterial color="#e0be6e" roughness={0.18} metalness={0.95} />
           </mesh>
         </group>
       ))}
 
       {/* ── 3. Drooping Red Velvet Ropes ── */}
       {ropeCurves.map((curve, idx) => (
-        <mesh key={`rope-${idx}`} castShadow receiveShadow raycast={() => null}>
-          <tubeGeometry args={[curve, 24, 0.022, 10, false]} />
+        <mesh key={`rope-${idx}`} raycast={() => null}>
+          <tubeGeometry args={[curve, 20, 0.022, 8, false]} />
           <meshStandardMaterial
-            color="#8A0303" // Deep Crimson Red Velvet
+            color="#8A0303"
             roughness={0.88}
             metalness={0.06}
           />
@@ -344,9 +451,9 @@ function VIPFlagCenterpiece() {
       {/* Velvet Rope Gold Hook Clasps at ends */}
       {stanchionPositions.map((pos, idx) => (
         <group key={`clasp-${idx}`} position={[pos.x, pos.y, pos.z]}>
-          <mesh>
+          <mesh raycast={() => null}>
             <torusGeometry args={[0.028, 0.007, 8, 16]} />
-            <meshStandardMaterial color="#D4AF37" roughness={0.2} metalness={0.9} />
+            <meshStandardMaterial color="#C9A24B" roughness={0.22} metalness={0.9} />
           </mesh>
         </group>
       ))}
@@ -413,7 +520,6 @@ function SculpturePlaceholderShape({
       ref={ref}
       position={[0, 0.45 * scaleMultiplier, 0]}
       scale={[scaleMultiplier, scaleMultiplier, scaleMultiplier]}
-      castShadow={!isDistant}
       raycast={() => null}
     >
       {shapeIndex === 0 && <octahedronGeometry args={[0.42, 0]} />}
@@ -431,88 +537,11 @@ function SculpturePlaceholderShape({
   );
 }
 
-// --- Auto-Scaled GLB Model Loader with IndexedDB Support & Draco Decompression ---
-function AutoScaledGLBModel({
-  url,
-  scaleMultiplier = 1.0,
-  castShadow = true,
-}: {
-  url: string;
-  scaleMultiplier?: number;
-  castShadow?: boolean;
-}) {
-  const { resolvedUrl, isLoading, error } = useResolvedMediaUrl(url);
-
-  if (isLoading || !resolvedUrl || error) {
-    return <SculpturePlaceholderShape artwork={{ id: url } as any} scaleMultiplier={scaleMultiplier} />;
-  }
-
-  return <ActualGLBModel url={resolvedUrl} scaleMultiplier={scaleMultiplier} castShadow={castShadow} />;
-}
-
-function ActualGLBModel({
-  url,
-  scaleMultiplier = 1.0,
-  castShadow = true,
-}: {
-  url: string;
-  scaleMultiplier?: number;
-  castShadow?: boolean;
-}) {
-  // Pass true for Draco decompression & meshopt support (with cache-busting version query)
-  const bustedUrl = withCacheBust(url);
-  const { scene } = useGLTF(bustedUrl, true, true);
-
-  // Compute bounding box, center on X/Z, and align bottom directly to Y = 0
-  const { cloned, finalScale } = useMemo(() => {
-    const clone = scene.clone(true);
-
-    const box = new THREE.Box3().setFromObject(clone);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-
-    const maxDim = Math.max(size.x, size.y, size.z);
-    const base = maxDim > 0 ? 0.85 / maxDim : 1;
-    const computedScale = base * scaleMultiplier;
-
-    // Center horizontally and ensure lowest geometry point is exactly at local y = 0
-    clone.position.x = -center.x;
-    clone.position.y = -box.min.y;
-    clone.position.z = -center.z;
-
-    return {
-      cloned: clone,
-      finalScale: computedScale,
-    };
-  }, [scene, scaleMultiplier]);
-
-  // Clean up cloned meshes upon unmount to release GPU resources
-  useEffect(() => {
-    return () => {
-      cloned.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          const mesh = child as THREE.Mesh;
-          if (mesh.geometry) {
-            mesh.geometry.dispose();
-          }
-        }
-      });
-    };
-  }, [cloned]);
-
-  return (
-    <group scale={[finalScale, finalScale, finalScale]}>
-      <primitive object={cloned} castShadow={castShadow} receiveShadow raycast={() => null} />
-    </group>
-  );
-}
-
-// --- Single Circular Sculpture Display Item (Smart Pedestal Logic) ---
+// --- Single Circular Sculpture Display Item (Smart Pedestal & Staggered Proximity Logic) ---
 interface CircularSculptureDisplayProps {
   artwork: Artwork;
   index: number;
+  priorityRank: number;
   total: number;
   rotundaRadius: number;
   isFocused: boolean;
@@ -524,6 +553,7 @@ interface CircularSculptureDisplayProps {
 function CircularSculptureDisplay({
   artwork,
   index,
+  priorityRank,
   total,
   rotundaRadius,
   isFocused,
@@ -544,23 +574,20 @@ function CircularSculptureDisplay({
   const hasPedestal = artwork.hasPedestal !== false;
   const modelScale = typeof artwork.modelScale === 'number' && artwork.modelScale > 0 ? artwork.modelScale : 1.0;
 
-  // ── Distance-Based LOD & Resource Management ──
-  // In a rotunda with 100+ sculptures, only mount the heavy 3D GLB model and allocate GPU buffers
-  // when the camera is within 18 meters (or if focused). Distant models render a lightweight bronze placeholder.
-  const [isClose, setIsClose] = useState(isFocused);
-  const frameCounter = useRef(Math.floor(Math.random() * 10)); // Stagger checks across frames
+  // ── Proximity-Based & Staggered Loading (Immediate for closest 4 near entrance) ──
+  const [isClose, setIsClose] = useState(() => priorityRank < 4 || isFocused);
+  const frameCounter = useRef(index % 10); // Stagger distance checks across frames
 
   useFrame(({ camera }, delta) => {
-    // 1. Throttle distance check: every 10 frames (~160ms) to avoid CPU bottleneck with 100+ items
     frameCounter.current++;
     if (frameCounter.current % 10 === 0 || isFocused) {
       const dx = camera.position.x - x;
       const dz = camera.position.z - z;
       const distSq = dx * dx + dz * dz;
 
-      // Hysteresis: mount when within 18m, unmount when beyond 24m (unless focused)
-      const LOAD_DIST_SQ = 18 * 18; // 324
-      const UNLOAD_DIST_SQ = 24 * 24; // 576
+      // Hysteresis: mount within 18m, unmount beyond 24m (unless focused)
+      const LOAD_DIST_SQ = 18 * 18;
+      const UNLOAD_DIST_SQ = 24 * 24;
 
       if (!isClose && (distSq < LOAD_DIST_SQ || isFocused)) {
         setIsClose(true);
@@ -569,7 +596,7 @@ function CircularSculptureDisplay({
       }
     }
 
-    // 2. Interactive visual feedback
+    // Interactive visual feedback
     if (meshRef.current) {
       const targetScale = hovered || isFocused ? 1.03 : 1.0;
       meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), delta * 8);
@@ -580,7 +607,12 @@ function CircularSculptureDisplay({
     }
   });
 
-  const isModelActive = isClose || isFocused;
+  const isModelActive = useStaggeredProximityLoad({
+    isClose,
+    isFocused,
+    priorityRank,
+    immediateCount: 4,
+  });
 
   const plaqueText = useMemo(() => {
     const title = artwork?.title?.[locale] || artwork?.title?.ckb || artwork?.title?.en || '';
@@ -640,19 +672,30 @@ function CircularSculptureDisplay({
         {/* ── CONDITIONAL PEDESTAL SYSTEM ── */}
         {hasPedestal ? (
           <>
+            {/* Lightweight Floor & Pedestal Contact Shadows */}
+            <PedestalContactShadow position={[0, 0.003, 0]} radius={0.78} opacity={0.65} />
+
             {/* 1. Raised Classical White Marble Pedestal */}
             <WhiteMarblePedestal position={[0, 0.52, 0]} />
 
-            {/* Model sitting gracefully atop the pedestal */}
+            {/* Lightweight Contact Shadow atop Marble Slab */}
+            <PedestalContactShadow position={[0, 1.043, 0]} radius={0.42} opacity={0.5} />
+
+            {/* Model sitting gracefully atop the pedestal with individual Suspense */}
             <group position={[0, 1.04, 0]}>
-              {artwork.modelUrl && isModelActive ? (
-                <ModelErrorBoundary fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}>
-                  <Suspense fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}>
-                    <AutoScaledGLBModel url={artwork.modelUrl} scaleMultiplier={modelScale} castShadow={isModelActive} />
-                  </Suspense>
-                </ModelErrorBoundary>
+              {artwork.modelUrl && !artwork.modelUrl.startsWith('idb://') && isModelActive ? (
+                <SmartGLBModel
+                  url={artwork.modelUrl}
+                  scaleMultiplier={modelScale}
+                  targetBoxSize={0.85}
+                  fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}
+                />
               ) : (
-                <SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} isDistant={!isModelActive} />
+                <SculpturePlaceholderShape
+                  artwork={artwork}
+                  scaleMultiplier={modelScale}
+                  isDistant={!isModelActive}
+                />
               )}
             </group>
 
@@ -688,16 +731,24 @@ function CircularSculptureDisplay({
           </>
         ) : (
           <>
+            {/* Lightweight Floor Contact Shadow under Monument */}
+            <PedestalContactShadow position={[0, 0.003, 0]} radius={0.95 * Math.max(1, modelScale * 0.7)} opacity={0.62} />
+
             {/* 2. Direct Floor-Standing Massive Sculpture (NO Pedestal) */}
             <group position={[0, 0.0, 0]}>
-              {artwork.modelUrl && isModelActive ? (
-                <ModelErrorBoundary fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}>
-                  <Suspense fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}>
-                    <AutoScaledGLBModel url={artwork.modelUrl} scaleMultiplier={modelScale} castShadow={isModelActive} />
-                  </Suspense>
-                </ModelErrorBoundary>
+              {artwork.modelUrl && !artwork.modelUrl.startsWith('idb://') && isModelActive ? (
+                <SmartGLBModel
+                  url={artwork.modelUrl}
+                  scaleMultiplier={modelScale}
+                  targetBoxSize={0.85}
+                  fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}
+                />
               ) : (
-                <SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} isDistant={!isModelActive} />
+                <SculpturePlaceholderShape
+                  artwork={artwork}
+                  scaleMultiplier={modelScale}
+                  isDistant={!isModelActive}
+                />
               )}
             </group>
 
@@ -931,6 +982,7 @@ function CircularCameraRig({
   const currentYaw = useRef(0);
   const currentPitch = useRef(0);
   const currentPos = useRef(new THREE.Vector3(0, 1.65, rotundaRadius * 0.65));
+  const velRef = useRef({ forward: 0, strafe: 0 });
 
   const BARRIER_RADIUS = 2.4;
 
@@ -946,6 +998,8 @@ function CircularCameraRig({
 
     // If focused on a specific sculpture, calculate precise camera angle and position facing the artwork
     if (focusedArtworkIndex !== null && sculptures[focusedArtworkIndex]) {
+      velRef.current.forward = 0;
+      velRef.current.strafe = 0;
       const targetArt = sculptures[focusedArtworkIndex];
       const hasPedestal = targetArt.hasPedestal !== false;
       const targetScale = typeof targetArt.modelScale === 'number' && targetArt.modelScale > 0 ? targetArt.modelScale : 1.0;
@@ -971,18 +1025,24 @@ function CircularCameraRig({
       targetRotPitch = Math.atan2(targetArtY - camTargetY, camDist);
     } else {
       // Return camera height to standing eye-level when un-focused
-      currentPos.current.y = THREE.MathUtils.damp(currentPos.current.y, 1.65, 4.0, safeDelta);
+      currentPos.current.y = THREE.MathUtils.damp(currentPos.current.y, 1.65, 5.0, safeDelta);
 
-      // 2. Free walk along the camera's gaze direction when holding forward/backward or using dual joysticks
-      const effectiveMoveY = moveVector && moveVector.y !== 0
+      // 2. Smooth damped free walk along camera's gaze direction
+      const rawMoveY = moveVector && moveVector.y !== 0
         ? moveVector.y
         : (moveDirection !== 0 ? -moveDirection : 0);
-      const effectiveMoveX = moveVector?.x ?? 0;
+      const rawMoveX = moveVector?.x ?? 0;
 
-      if (effectiveMoveY !== 0 || effectiveMoveX !== 0) {
-        const WALKING_SPEED = 7.5;
-        const forwardStep = effectiveMoveY * WALKING_SPEED * safeDelta;
-        const strafeStep = effectiveMoveX * WALKING_SPEED * safeDelta;
+      const WALKING_SPEED = 7.5;
+      velRef.current.forward = THREE.MathUtils.damp(velRef.current.forward, rawMoveY * WALKING_SPEED, 8.5, safeDelta);
+      velRef.current.strafe = THREE.MathUtils.damp(velRef.current.strafe, rawMoveX * WALKING_SPEED, 8.5, safeDelta);
+
+      if (Math.abs(velRef.current.forward) < 0.002 && rawMoveY === 0) velRef.current.forward = 0;
+      if (Math.abs(velRef.current.strafe) < 0.002 && rawMoveX === 0) velRef.current.strafe = 0;
+
+      if (velRef.current.forward !== 0 || velRef.current.strafe !== 0) {
+        const forwardStep = velRef.current.forward * safeDelta;
+        const strafeStep = velRef.current.strafe * safeDelta;
 
         const forwardDirX = -Math.sin(currentYaw.current);
         const forwardDirZ = -Math.cos(currentYaw.current);
@@ -990,17 +1050,24 @@ function CircularCameraRig({
         const strafeDirX = Math.cos(currentYaw.current);
         const strafeDirZ = -Math.sin(currentYaw.current);
 
-        const nextX = currentPos.current.x + forwardDirX * forwardStep + strafeDirX * strafeStep;
-        const nextZ = currentPos.current.z + forwardDirZ * forwardStep + strafeDirZ * strafeStep;
+        let nextX = currentPos.current.x + forwardDirX * forwardStep + strafeDirX * strafeStep;
+        let nextZ = currentPos.current.z + forwardDirZ * forwardStep + strafeDirZ * strafeStep;
 
-        const nextDist = Math.sqrt(nextX * nextX + nextZ * nextZ);
+        const nextDist = Math.hypot(nextX, nextZ) || 0.001;
         const maxDist = rotundaRadius - 0.9;
         const minDist = BARRIER_RADIUS + 0.6; // Cannot walk into the VIP Flag barrier
 
-        if (nextDist <= maxDist && nextDist >= minDist) {
-          currentPos.current.x = nextX;
-          currentPos.current.z = nextZ;
+        // Clamp smoothly along the radial boundary instead of dead-stopping movement
+        if (nextDist > maxDist) {
+          nextX = (nextX / nextDist) * maxDist;
+          nextZ = (nextZ / nextDist) * maxDist;
+        } else if (nextDist < minDist) {
+          nextX = (nextX / nextDist) * minDist;
+          nextZ = (nextZ / nextDist) * minDist;
         }
+
+        currentPos.current.x = nextX;
+        currentPos.current.z = nextZ;
       }
     }
 
@@ -1015,7 +1082,7 @@ function CircularCameraRig({
     if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
     const effectiveYaw = currentYaw.current + yawDiff;
 
-    const damping = focusedArtworkIndex !== null ? 7.0 : 12.0;
+    const damping = focusedArtworkIndex !== null ? 7.0 : 9.0;
     currentYaw.current = THREE.MathUtils.damp(currentYaw.current, effectiveYaw, damping, safeDelta);
     currentPitch.current = THREE.MathUtils.damp(currentPitch.current, safeTargetPitch, damping, safeDelta);
 
@@ -1093,6 +1160,33 @@ export function SculptureScene({
     return Math.max(8.0, sculptureArtworks.length * 1.8);
   }, [sculptureArtworks.length]);
 
+  // Rank sculptures by proximity to visitor spawn point so closest 4 load immediately
+  const spawnPriorityRanks = useMemo(() => {
+    const spawnX = 0;
+    const spawnZ = rotundaRadius * 0.65;
+    const total = sculptureArtworks.length;
+    const indexedDist = sculptureArtworks.map((_, idx) => {
+      const angle = (idx / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
+      const sx = Math.sin(angle) * rotundaRadius;
+      const sz = Math.cos(angle) * rotundaRadius;
+      return { idx, distSq: (sx - spawnX) ** 2 + (sz - spawnZ) ** 2 };
+    });
+    indexedDist.sort((a, b) => a.distSq - b.distSq);
+    const ranks = new Array<number>(total);
+    indexedDist.forEach((item, rank) => {
+      ranks[item.idx] = rank;
+    });
+    return ranks;
+  }, [sculptureArtworks, rotundaRadius]);
+
+  // Clear GLB GPU cache on unmount when leaving Sculpture Hall
+  useEffect(() => {
+    const urls = sculptureArtworks.map((a) => a.modelUrl);
+    return () => {
+      clearHallGLBCache(urls);
+    };
+  }, [sculptureArtworks]);
+
   const handleFocus = useCallback(
     (artwork: Artwork, index: number, coords?: { x: number; y: number; z: number }) => {
       if (onFocusArtwork) {
@@ -1117,7 +1211,7 @@ export function SculptureScene({
       <color attach="background" args={['#ece7df']} />
       <fog attach="fog" args={['#ece7df', rotundaRadius * 0.9, rotundaRadius * 2.4]} />
 
-      {/* 2. Soft Studio Lighting Setup (Bright, High-Key, Zero Harsh Shadows) */}
+      {/* 2. Soft Studio Lighting Setup (Bright, High-Key, Lightweight Floor Contact Shadows instead of costly shadow maps) */}
       <ambientLight intensity={1.4} color="#fffcf5" />
 
       {/* Key Light: Elevated warm daylight studio spotlight */}
@@ -1125,12 +1219,6 @@ export function SculptureScene({
         position={[rotundaRadius * 0.45, 14, rotundaRadius * 0.35]}
         intensity={2.3}
         color="#fffbf2"
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-camera-near={0.5}
-        shadow-camera-far={Math.max(50, rotundaRadius * 2.5)}
-        shadow-bias={-0.0003}
       />
 
       {/* Fill Light: Soft cool-white opposing light to eliminate black crevices */}
@@ -1180,6 +1268,7 @@ export function SculptureScene({
           key={art.id}
           artwork={art}
           index={idx}
+          priorityRank={spawnPriorityRanks[idx] ?? idx}
           total={sculptureArtworks.length}
           rotundaRadius={rotundaRadius}
           isFocused={focusedArtworkIndex === idx}

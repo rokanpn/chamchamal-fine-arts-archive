@@ -1,1209 +1,1219 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useArchive, AmbientTrack } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useResolvedAudioUrl } from '@/hooks/useResolvedAudioUrl';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
-import { QRBatchStudio } from '@/components/admin/QRBatchStudio';
-import { ArtworkQRModal } from '@/components/admin/ArtworkQRModal';
-import { Artwork } from '@/data/artworks';
+import { AdminShell, AdminSectionTab } from '@/components/admin/AdminShell';
+import { Artwork, getArtworkDepartment } from '@/data/artworks';
+import { StudentArtist } from '@/data/students';
+import { FacultyMember } from '@/types/faculty';
+import { Collaborator } from '@/types/collaborators';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
-import { DepartmentConfigEditor } from '@/components/admin/DepartmentConfigEditor';
-import { 
-  PlusCircle, 
-  Box, 
-  Palette, 
-  GraduationCap, 
-  Wrench, 
-  Search, 
-  Trash2, 
-  Eye, 
-  QrCode, 
-  Layers, 
-  Sparkles, 
-  SlidersHorizontal, 
-  ArrowUpRight, 
-  Printer, 
-  ExternalLink, 
+import {
+  PlusCircle,
+  Box,
+  Palette,
+  Search,
+  Trash2,
+  Eye,
+  QrCode,
+  Layers,
   Pencil,
-  Building2,
-  Globe,
-  Award,
-  Mail,
-  MapPin,
   Music,
-  Play,
-  Volume2
+  Sparkles,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+  X,
 } from 'lucide-react';
 
+// Lazy-load heavy sub-panels & modals only when their tab or modal opens
+const QRBatchStudio = dynamic(
+  () => import('@/components/admin/QRBatchStudio').then((m) => m.QRBatchStudio),
+  { ssr: false }
+);
+const DepartmentConfigEditor = dynamic(
+  () => import('@/components/admin/DepartmentConfigEditor').then((m) => m.DepartmentConfigEditor),
+  { ssr: false }
+);
+const ArtworkQRModal = dynamic(
+  () => import('@/components/admin/ArtworkQRModal').then((m) => m.ArtworkQRModal),
+  { ssr: false }
+);
+const QuickToolAddModal = dynamic(
+  () => import('@/components/admin/QuickToolAddModal').then((m) => m.QuickToolAddModal),
+  { ssr: false }
+);
+const StudentFormModal = dynamic(
+  () => import('@/components/admin/AdminEntityModals').then((m) => m.StudentFormModal),
+  { ssr: false }
+);
+const StaffFormModal = dynamic(
+  () => import('@/components/admin/AdminEntityModals').then((m) => m.StaffFormModal),
+  { ssr: false }
+);
+const PartnerFormModal = dynamic(
+  () => import('@/components/admin/AdminEntityModals').then((m) => m.PartnerFormModal),
+  { ssr: false }
+);
+
 function AdminTrackAudioPreview({ url }: { url: string }) {
-  const { resolvedUrl, isLoading, isIdb, error } = useResolvedAudioUrl(url);
+  const { resolvedUrl, isLoading, error } = useResolvedAudioUrl(url);
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 h-8 px-3 rounded-lg bg-white/5 border border-white/10 text-[10px] font-mono text-museum-secondary">
-        <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
-        <span>Resolving...</span>
-      </div>
-    );
-  }
-
-  if (error || !resolvedUrl) {
-    return (
-      <span className="text-[10px] text-red-400 font-mono">
-        Failed to resolve audio
+      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+        Loading audio...
       </span>
     );
   }
 
+  if (error || !resolvedUrl) {
+    return <span className="text-[11px] text-rose-500 font-mono">Audio unavailable</span>;
+  }
+
   return (
-    <div className="flex items-center gap-2">
-      {isIdb && (
-        <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-gold/15 text-gold border border-gold/30">
-          IndexedDB
-        </span>
-      )}
-      <audio
-        controls
-        src={resolvedUrl}
-        preload="metadata"
-        className="h-8 max-w-[220px] rounded-lg"
-      />
-    </div>
+    <audio controls src={resolvedUrl} preload="metadata" className="h-8 max-w-[220px] rounded-lg" />
   );
 }
 
+const VALID_TABS: AdminSectionTab[] = [
+  'overview',
+  'artworks',
+  'tools',
+  'students',
+  'faculty',
+  'collaborators',
+  'plaques',
+  'departments',
+  'settings',
+];
+
 export default function AdminDashboardPage() {
-  const { 
-    artworks, 
-    students, 
-    tools, 
-    faculty, 
-    collaborators, 
+  const {
+    artworks,
+    students,
+    tools,
+    faculty,
+    collaborators,
     gallerySettings,
     updateGallerySettings,
-    deleteArtwork, 
-    toggle3DStatus, 
+    deleteArtwork,
+    toggle3DStatus,
     deleteTool,
+    addStudent,
+    updateStudent,
     deleteStudent,
+    addFaculty,
+    updateFaculty,
     deleteFaculty,
-    deleteCollaborator
+    addCollaborator,
+    updateCollaborator,
+    deleteCollaborator,
   } = useArchive();
-  const { locale, isRTL } = useLanguage();
+  const { locale } = useLanguage();
 
-  const [activeTab, setActiveTab] = useState<'artworks' | 'tools' | 'students' | 'faculty' | 'collaborators' | 'plaques' | 'departments' | 'settings'>('artworks');
+  const [activeTab, setActiveTab] = useState<AdminSectionTab>('overview');
 
-  // QR Code Plaque Modal Target Artwork
+  // Toast Notification state (clear Kurdish success/error feedback)
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  // Support deep linking via ?tab=artworks, etc.
+  useEffect(() => {
+    try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab') as AdminSectionTab | null;
+      if (tabParam && VALID_TABS.includes(tabParam)) {
+        setActiveTab(tabParam);
+      }
+    } catch (_) {}
+  }, []);
+
+  // Modal States for full Add/Edit CRUD across all tabs
   const [qrTargetArtwork, setQrTargetArtwork] = useState<Artwork | null>(null);
+  const [isToolModalOpen, setIsToolModalOpen] = useState(false);
 
-  // New Ambient Track Form State
+  const [studentModal, setStudentModal] = useState<{
+    open: boolean;
+    mode: 'create' | 'edit';
+    data?: StudentArtist | null;
+  }>({ open: false, mode: 'create', data: null });
+
+  const [staffModal, setStaffModal] = useState<{
+    open: boolean;
+    mode: 'create' | 'edit';
+    data?: FacultyMember | null;
+  }>({ open: false, mode: 'create', data: null });
+
+  const [partnerModal, setPartnerModal] = useState<{
+    open: boolean;
+    mode: 'create' | 'edit';
+    data?: Collaborator | null;
+  }>({ open: false, mode: 'create', data: null });
+
+  // Settings Tab State
   const [newTrackTitle, setNewTrackTitle] = useState('');
   const [newTrackUrl, setNewTrackUrl] = useState('');
   const [newTrackFileName, setNewTrackFileName] = useState('');
 
-  // Search queries for each tab
+  // Search queries
   const [artSearchQuery, setArtSearchQuery] = useState('');
-  const [selectedArtDept, setSelectedArtDept] = useState<string>('all');
-
+  const [selectedArtDept, setSelectedArtDept] = useState<'all' | 'painting' | 'sculpture' | 'ceramics'>('all');
   const [toolSearchQuery, setToolSearchQuery] = useState('');
-  const [selectedToolCat, setSelectedToolCat] = useState<string>('all');
-
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
   const [facultySearchQuery, setFacultySearchQuery] = useState('');
   const [collaboratorSearchQuery, setCollaboratorSearchQuery] = useState('');
 
-  // Filtered artworks
+  // Department counts (memoized)
+  const deptCounts = useMemo(() => {
+    let painting = 0;
+    let sculpture = 0;
+    let ceramics = 0;
+    let models3D = 0;
+
+    artworks.forEach((a) => {
+      const dept = getArtworkDepartment(a);
+      if (dept === 'sculpture') sculpture++;
+      else if (dept === 'ceramics') ceramics++;
+      else painting++;
+      if (a.has3DModel || a.modelUrl) models3D++;
+    });
+
+    return {
+      all: artworks.length,
+      painting,
+      sculpture,
+      ceramics,
+      models3D,
+    };
+  }, [artworks]);
+
+  // Lazy-filtered lists: only compute work for the currently active tab
   const filteredArtworks = useMemo(() => {
+    if (activeTab !== 'artworks' && activeTab !== 'overview') return [];
+    const term = artSearchQuery.toLowerCase();
     return artworks.filter((art) => {
       const matchSearch =
-        (art?.title?.ckb || '').toLowerCase().includes(artSearchQuery.toLowerCase()) ||
-        (art?.title?.en || '').toLowerCase().includes(artSearchQuery.toLowerCase()) ||
-        (art?.artist?.ckb || '').toLowerCase().includes(artSearchQuery.toLowerCase());
+        !term ||
+        (art?.title?.ckb || '').toLowerCase().includes(term) ||
+        (art?.title?.en || '').toLowerCase().includes(term) ||
+        (art?.artist?.ckb || '').toLowerCase().includes(term) ||
+        (art?.artist?.en || '').toLowerCase().includes(term);
 
-      const matchDept = selectedArtDept === 'all' || art?.category === selectedArtDept;
+      const dept = getArtworkDepartment(art);
+      const matchDept = selectedArtDept === 'all' || dept === selectedArtDept || art.category === selectedArtDept;
 
       return matchSearch && matchDept;
     });
-  }, [artworks, artSearchQuery, selectedArtDept]);
+  }, [activeTab, artworks, artSearchQuery, selectedArtDept]);
 
-  // Filtered atelier tools
   const filteredTools = useMemo(() => {
-    return tools.filter((tool) => {
-      const matchSearch =
-        (tool?.name?.ckb || '').toLowerCase().includes(toolSearchQuery.toLowerCase()) ||
-        (tool?.name?.en || '').toLowerCase().includes(toolSearchQuery.toLowerCase()) ||
-        (tool?.name?.ar || '').toLowerCase().includes(toolSearchQuery.toLowerCase());
+    if (activeTab !== 'tools') return [];
+    const term = toolSearchQuery.toLowerCase();
+    return tools.filter(
+      (tool) =>
+        (tool?.name?.ckb || '').toLowerCase().includes(term) ||
+        (tool?.name?.en || '').toLowerCase().includes(term) ||
+        (tool?.name?.ar || '').toLowerCase().includes(term)
+    );
+  }, [activeTab, tools, toolSearchQuery]);
 
-      const matchCat = selectedToolCat === 'all' || tool?.category === selectedToolCat;
-
-      return matchSearch && matchCat;
-    });
-  }, [tools, toolSearchQuery, selectedToolCat]);
-
-  // Filtered students
   const filteredStudents = useMemo(() => {
-    return students.filter((s) => {
-      const term = studentSearchQuery.toLowerCase();
-      return (
+    if (activeTab !== 'students') return [];
+    const term = studentSearchQuery.toLowerCase();
+    return students.filter(
+      (s) =>
         (s?.fullName?.ckb || '').toLowerCase().includes(term) ||
         (s?.fullName?.en || '').toLowerCase().includes(term) ||
         (s?.department?.ckb || '').toLowerCase().includes(term)
-      );
-    });
-  }, [students, studentSearchQuery]);
+    );
+  }, [activeTab, students, studentSearchQuery]);
 
-  // Filtered faculty
   const filteredFaculty = useMemo(() => {
-    return faculty.filter((f) => {
-      const term = facultySearchQuery.toLowerCase();
-      return (
+    if (activeTab !== 'faculty') return [];
+    const term = facultySearchQuery.toLowerCase();
+    return faculty.filter(
+      (f) =>
         (f?.name?.ckb || '').toLowerCase().includes(term) ||
         (f?.name?.en || '').toLowerCase().includes(term) ||
         (f?.role?.ckb || '').toLowerCase().includes(term)
-      );
-    });
-  }, [faculty, facultySearchQuery]);
+    );
+  }, [activeTab, faculty, facultySearchQuery]);
 
-  // Filtered collaborators
   const filteredCollaborators = useMemo(() => {
-    return collaborators.filter((c) => {
-      const term = collaboratorSearchQuery.toLowerCase();
-      return (
+    if (activeTab !== 'collaborators') return [];
+    const term = collaboratorSearchQuery.toLowerCase();
+    return collaborators.filter(
+      (c) =>
         (c?.name?.ckb || '').toLowerCase().includes(term) ||
         (c?.name?.en || '').toLowerCase().includes(term) ||
         (c?.country?.ckb || '').toLowerCase().includes(term)
-      );
-    });
-  }, [collaborators, collaboratorSearchQuery]);
+    );
+  }, [activeTab, collaborators, collaboratorSearchQuery]);
 
-  // Metrics
-  const totalWorks = artworks.length;
-  const count3D = artworks.filter((a) => a.has3DModel).length;
-  const countStudents = students.length;
-  const countTools = tools.length;
-  const countFaculty = faculty.length;
-  const countCollaborators = collaborators.length;
+  const getDeptBadgeLabel = (art: Artwork) => {
+    const dept = getArtworkDepartment(art);
+    if (dept === 'sculpture') return locale === 'ckb' ? 'پەیکەرسازی' : 'Sculpture';
+    if (dept === 'ceramics') return locale === 'ckb' ? 'سیرامیک' : 'Ceramics';
+    return locale === 'ckb' ? 'شێوەکاری' : 'Painting';
+  };
+
+  const getDeptBadgeClasses = (art: Artwork) => {
+    const dept = getArtworkDepartment(art);
+    if (dept === 'sculpture')
+      return 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-400/30';
+    if (dept === 'ceramics')
+      return 'bg-orange-500/15 text-orange-700 dark:text-amber-300 border-orange-400/30';
+    return 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-400/30';
+  };
+
+  const sectionTitleMap: Record<AdminSectionTab, string> = {
+    overview: locale === 'ckb' ? 'پوختە و ئامارەکان' : 'Dashboard Overview',
+    artworks: locale === 'ckb' ? 'بەڕێوەبردنی بەرهەمەکان' : 'Artworks Manager',
+    tools: locale === 'ckb' ? 'کەرەستە و ئامرازەکان' : 'Atelier Materials',
+    students: locale === 'ckb' ? 'خوێندکاران و دەرچووان' : 'Students & Alumni',
+    faculty: locale === 'ckb' ? 'دەستەی کارگێڕی و مامۆستایان' : 'Staff & Faculty',
+    collaborators: locale === 'ckb' ? 'هونەرمەندانی هاوبەش' : 'Partner Artists',
+    plaques: locale === 'ckb' ? 'پلاتی کۆدی QR' : 'QR Plaques Studio',
+    departments: locale === 'ckb' ? 'ڕێکخستنی بەشەکان' : 'Departments',
+    settings: locale === 'ckb' ? 'ڕێکخستنەکانی پێشانگا' : 'Gallery Settings',
+    users: locale === 'ckb' ? 'بەڕێوەبردنی بەکارهێنەران' : 'Manage Users',
+  };
+
+  const cardSurface =
+    'bg-white dark:bg-[#121629] border border-slate-200 dark:border-white/10 shadow-md';
 
   return (
     <AdminAuthGuard>
-      <div className="flex flex-col gap-8 w-full max-w-7xl mx-auto">
-        {/* Metric Cards Banner (6 Cards) */}
-        <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 print:hidden">
-          {/* Card 1: Total Masterworks */}
-          <div className="p-4 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-museum-secondary font-serif">
-                {locale === 'ckb' ? 'شاکارەکان' : 'Artworks'}
-              </span>
-              <Palette className="w-3.5 h-3.5 text-gold" />
-            </div>
-            <div className="mt-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-parchment-pure font-serif">
-                {totalWorks}
-              </span>
-              <span className="text-[9px] text-emerald-400 block mt-0.5 font-mono">
-                Cataloged
-              </span>
-            </div>
-          </div>
-
-          {/* Card 2: 3D & AR Models */}
-          <div className="p-4 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-museum-secondary font-serif">
-                {locale === 'ckb' ? 'سکانی ۳D' : '3D / AR'}
-              </span>
-              <Box className="w-3.5 h-3.5 text-gold" />
-            </div>
-            <div className="mt-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-gold font-serif">
-                {count3D}
-              </span>
-              <span className="text-[9px] text-gold-light block mt-0.5 font-mono">
-                Meshes
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: Enrolled Artists */}
-          <div className="p-4 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-museum-secondary font-serif">
-                {locale === 'ckb' ? 'خوێندکاران' : 'Students'}
-              </span>
-              <GraduationCap className="w-3.5 h-3.5 text-gold" />
-            </div>
-            <div className="mt-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-parchment-pure font-serif">
-                {countStudents}
-              </span>
-              <span className="text-[9px] text-museum-caption block mt-0.5 font-mono">
-                Alumni
-              </span>
-            </div>
-          </div>
-
-          {/* Card 4: Atelier Tools */}
-          <div className="p-4 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-museum-secondary font-serif">
-                {locale === 'ckb' ? 'کەرەستەکان' : 'Atelier Tools'}
-              </span>
-              <Wrench className="w-3.5 h-3.5 text-gold" />
-            </div>
-            <div className="mt-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-parchment-pure font-serif">
-                {countTools}
-              </span>
-              <span className="text-[9px] text-museum-caption block mt-0.5 font-mono">
-                Instruments
-              </span>
-            </div>
-          </div>
-
-          {/* Card 5: Faculty & Leaders */}
-          <div className="p-4 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-museum-secondary font-serif">
-                {locale === 'ckb' ? 'مامۆستایان' : 'Faculty'}
-              </span>
-              <Building2 className="w-3.5 h-3.5 text-gold" />
-            </div>
-            <div className="mt-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-parchment-pure font-serif">
-                {countFaculty}
-              </span>
-              <span className="text-[9px] text-museum-caption block mt-0.5 font-mono">
-                Leadership
-              </span>
-            </div>
-          </div>
-
-          {/* Card 6: Collaborators */}
-          <div className="p-4 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-museum-secondary font-serif">
-                {locale === 'ckb' ? 'میوانەکان' : 'Collaborators'}
-              </span>
-              <Globe className="w-3.5 h-3.5 text-gold" />
-            </div>
-            <div className="mt-2">
-              <span className="text-2xl sm:text-3xl font-extrabold text-parchment-pure font-serif">
-                {countCollaborators}
-              </span>
-              <span className="text-[9px] text-museum-caption block mt-0.5 font-mono">
-                Residencies
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* Navigation Tabs Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-museum-divider pb-3 print:hidden">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none no-scrollbar">
-            <button
-              onClick={() => setActiveTab('artworks')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'artworks'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <Palette className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'شاکارەکان' : 'Artworks'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('tools')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'tools'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <Wrench className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'کەرەستەکان' : 'Tools'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('students')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'students'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'خوێندکاران' : 'Students'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('faculty')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'faculty'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'دەستەی کارگێڕی' : 'Faculty'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('collaborators')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'collaborators'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'هاوبەشەکان' : 'Collaborators'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('plaques')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'plaques'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'پلاتی QR' : 'QR Plaques'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('departments')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'departments'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'بەشە فەرمییەکان' : locale === 'ar' ? 'الأقسام الرسمية' : 'Departments'}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('settings')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                activeTab === 'settings'
-                  ? 'bg-gold text-obsidian shadow-gold-glow'
-                  : 'text-museum-secondary hover:text-parchment'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'ڕێکخستنەکانی پێشانگا' : locale === 'ar' ? 'إعدادات المعرض' : 'Gallery Settings'}</span>
-            </button>
-          </div>
-
-          {/* Action Button based on Active Tab */}
-          <div className="flex items-center gap-2">
-            {activeTab === 'artworks' && (
-              <Link
-                href="/admin/artworks/new"
-                className="px-4 py-2 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{locale === 'ckb' ? 'زیادکردنی بەرهەم' : 'Add Artwork'}</span>
-              </Link>
+      <AdminShell
+        activeSection={activeTab}
+        onSelectSection={setActiveTab}
+        title={sectionTitleMap[activeTab]}
+        subtitle={`${deptCounts.all} ${locale === 'ckb' ? 'بەرهەم' : 'Artworks'}`}
+      >
+        {/* Lightweight Toast Notification */}
+        {toast && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-bold bg-white dark:bg-[#151a30] border-emerald-400/50 text-slate-900 dark:text-white">
+            {toast.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
             )}
-
-            {activeTab === 'tools' && (
-              <Link
-                href="/admin/tools/new"
-                className="px-4 py-2 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{locale === 'ckb' ? 'زیادکردنی کەرەستە' : 'Add Tool'}</span>
-              </Link>
-            )}
-
-            {activeTab === 'students' && (
-              <Link
-                href="/admin/students/new"
-                className="px-4 py-2 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{locale === 'ckb' ? 'زیادکردنی خوێندکار' : 'Add Student'}</span>
-              </Link>
-            )}
-
-            {activeTab === 'faculty' && (
-              <Link
-                href="/admin/faculty/new"
-                className="px-4 py-2 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{locale === 'ckb' ? 'زیادکردنی مامۆستا' : 'Add Faculty'}</span>
-              </Link>
-            )}
-
-            {activeTab === 'collaborators' && (
-              <Link
-                href="/admin/collaborators/new"
-                className="px-4 py-2 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{locale === 'ckb' ? 'تۆمارکردنی هاوبەش' : 'Archive Collaborator'}</span>
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {/* Tab 1: Artworks Registry */}
-        {activeTab === 'artworks' && (
-          <div className="flex flex-col gap-5 print:hidden">
-            {/* Filter Bar */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-obsidian-surface/60 border border-museum-border">
-              <div className="relative w-full sm:w-80">
-                <input
-                  type="text"
-                  value={artSearchQuery}
-                  onChange={(e) => setArtSearchQuery(e.target.value)}
-                  placeholder={locale === 'ckb' ? 'گەڕان بەپێی ناوی بەرهەم یان هونەرمەند...' : 'Search masterworks or artists...'}
-                  className="w-full ps-9 pe-4 py-2 rounded-xl bg-black/60 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
-                />
-                <Search className="w-4 h-4 text-museum-secondary absolute top-1/2 -translate-y-1/2 start-3" />
-              </div>
-
-              <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-                {['all', 'painting', 'sculpture', 'ceramics'].map((dept) => (
-                  <button
-                    key={dept}
-                    onClick={() => setSelectedArtDept(dept)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] whitespace-nowrap transition-colors ${
-                      selectedArtDept === dept
-                        ? 'bg-gold/20 text-gold-light border border-gold/40'
-                        : 'bg-white/5 text-museum-secondary hover:text-parchment'
-                    }`}
-                  >
-                    {dept === 'all'
-                      ? 'All'
-                      : dept.charAt(0).toUpperCase() + dept.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="rounded-3xl bg-obsidian-surface/80 border border-museum-border overflow-hidden shadow-art-card">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-start">
-                  <thead>
-                    <tr className="border-b border-museum-divider bg-black/40 text-museum-secondary font-mono uppercase text-[10px]">
-                      <th className="py-3 px-4 text-start">Artwork</th>
-                      <th className="py-3 px-4 text-start">Department</th>
-                      <th className="py-3 px-4 text-start">Year</th>
-                      <th className="py-3 px-4 text-start">Pedestal Provenance</th>
-                      <th className="py-3 px-4 text-center">3D Status</th>
-                      <th className="py-3 px-4 text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-museum-divider">
-                    {filteredArtworks.map((art) => (
-                      <tr key={art.id} className="hover:bg-white/[0.02] transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-obsidian-elevated shrink-0">
-                              <SafeImage
-                                src={art.imageUrl}
-                                alt={art.title.en}
-                                fill
-                                className="object-cover"
-                              />
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-bold text-parchment-pure truncate max-w-[200px]">
-                                {art?.title?.[locale] || art?.title?.ckb || art?.title?.en || ''}
-                              </span>
-                              <span className="text-[11px] text-museum-secondary truncate">
-                                {art?.artist?.[locale] || art?.artist?.ckb || art?.artist?.en || ''}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-4 text-museum-secondary">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-white/5 border border-white/5">
-                            {art?.categoryLabel?.[locale] || art?.categoryLabel?.ckb || art?.categoryLabel?.en || ''}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4 font-mono text-gold/80">
-                          {art.year}
-                        </td>
-
-                        <td className="py-3 px-4 font-mono text-museum-secondary">
-                          {art.provenancePedestal}
-                        </td>
-
-                        <td className="py-3 px-4 text-center">
-                          <button
-                            onClick={() => toggle3DStatus(art.id)}
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition-all ${
-                              art.has3DModel
-                                ? 'bg-gold/20 text-gold border border-gold/40'
-                                : 'bg-white/5 text-museum-caption hover:text-parchment'
-                            }`}
-                          >
-                            <Box className="w-3 h-3" />
-                            <span>{art.has3DModel ? 'Active' : 'Disabled'}</span>
-                          </button>
-                        </td>
-
-                        <td className="py-3 px-4 text-end">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              onClick={() => setQrTargetArtwork(art)}
-                              className="p-1.5 rounded-lg hover:bg-gold/15 text-museum-secondary hover:text-gold hover:shadow-gold-glow transition-all"
-                              title="Generate / Download QR Code"
-                            >
-                              <QrCode className="w-4 h-4 text-gold" />
-                            </button>
-
-                            <Link
-                              href={`/admin/artworks/${art.slug}/edit`}
-                              className="p-1.5 rounded-lg hover:bg-gold/15 text-museum-secondary hover:text-gold hover:shadow-gold-glow transition-all"
-                              title="Edit Artwork"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </Link>
-
-                            <Link
-                              href={`/artworks/${art.slug}`}
-                              className="p-1.5 rounded-lg hover:bg-white/10 text-museum-secondary hover:text-gold transition-colors"
-                              title="Inspect Live Route"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Link>
-
-                            <button
-                              onClick={() => {
-                                if (confirm('Are you sure you want to de-catalog this artwork?')) {
-                                  deleteArtwork(art.id);
-                                }
-                              }}
-                              className="p-1.5 rounded-lg hover:bg-red-400/10 text-museum-secondary hover:text-red-400 transition-colors"
-                              title="Delete from Archive"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="p-0.5 text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 
-        {/* Tab 2: Tools Registry */}
-        {activeTab === 'tools' && (
-          <div className="flex flex-col gap-5 print:hidden">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-obsidian-surface/60 border border-museum-border">
-              <div className="relative w-full sm:w-80">
-                <input
-                  type="text"
-                  value={toolSearchQuery}
-                  onChange={(e) => setToolSearchQuery(e.target.value)}
-                  placeholder={locale === 'ckb' ? 'گەڕان لە کەرەستەکان...' : 'Search atelier instruments...'}
-                  className="w-full ps-9 pe-4 py-2 rounded-xl bg-black/60 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
-                />
-                <Search className="w-4 h-4 text-museum-secondary absolute top-1/2 -translate-y-1/2 start-3" />
-              </div>
-            </div>
-
-            <div className="rounded-3xl bg-obsidian-surface/80 border border-museum-border overflow-hidden shadow-art-card">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-start">
-                  <thead>
-                    <tr className="border-b border-museum-divider bg-black/40 text-museum-secondary font-mono uppercase text-[10px]">
-                      <th className="py-3 px-4 text-start">Instrument</th>
-                      <th className="py-3 px-4 text-start">Category</th>
-                      <th className="py-3 px-4 text-start">Provenance & Materials</th>
-                      <th className="py-3 px-4 text-center">Linked Works</th>
-                      <th className="py-3 px-4 text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-museum-divider">
-                    {filteredTools.map((tool) => (
-                      <tr key={tool.id} className="hover:bg-white/[0.02] transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-obsidian-elevated shrink-0 border border-museum-border">
-                              <SafeImage src={tool.imageUrl} alt={tool.name.en} fill className="object-cover" />
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-bold text-parchment-pure truncate max-w-[220px]">
-                                {tool?.name?.[locale] || tool?.name?.ckb || tool?.name?.en || ''}
-                              </span>
-                              <span className="text-[11px] text-museum-secondary truncate">
-                                {tool?.name?.en || ''}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-4 text-museum-secondary">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-gold/10 text-gold border border-gold/20">
-                            {tool?.categoryLabel?.[locale] || tool?.categoryLabel?.ckb || tool?.categoryLabel?.en || ''}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4 text-museum-secondary max-w-[200px] truncate">
-                          <span className="block truncate text-parchment">{tool?.origin?.[locale] || tool?.origin?.ckb || tool?.origin?.en || ''}</span>
-                          <span className="text-[10px] text-museum-caption truncate block">{tool?.materials?.[locale] || tool?.materials?.ckb || tool?.materials?.en || ''}</span>
-                        </td>
-
-                        <td className="py-3 px-4 text-center font-mono text-gold">
-                          {tool.usedInArtworkSlugs.length} works
-                        </td>
-
-                        <td className="py-3 px-4 text-end">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Link
-                              href={`/admin/tools/${tool.slug}/edit`}
-                              className="p-1.5 rounded-lg hover:bg-gold/15 text-museum-secondary hover:text-gold hover:shadow-gold-glow transition-all"
-                              title={locale === 'ckb' ? 'دەستکاریکردنی کەرەستە' : locale === 'ar' ? 'تعديل الأداة' : 'Edit Tool'}
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </Link>
-
-                            <Link
-                              href={`/tools/${tool.slug}`}
-                              className="p-1.5 rounded-lg hover:bg-white/10 text-museum-secondary hover:text-gold transition-colors"
-                              title="Inspect Live Route"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Link>
-
-                            <button
-                              onClick={() => {
-                                if (confirm(`Are you sure you want to de-catalog "${tool.name.en}"?`)) {
-                                  deleteTool(tool.id);
-                                }
-                              }}
-                              className="p-1.5 rounded-lg hover:bg-red-400/10 text-museum-secondary hover:text-red-400 transition-colors"
-                              title="Delete from Tools Archive"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 3: Students & Alumni Registry */}
-        {activeTab === 'students' && (
-          <div className="flex flex-col gap-5 print:hidden">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-obsidian-surface/60 border border-museum-border">
-              <div className="relative w-full sm:w-80">
-                <input
-                  type="text"
-                  value={studentSearchQuery}
-                  onChange={(e) => setStudentSearchQuery(e.target.value)}
-                  placeholder={locale === 'ckb' ? 'گەڕان بەپێی ناوی خوێندکار یان بەش...' : 'Search student artists or department...'}
-                  className="w-full ps-9 pe-4 py-2 rounded-xl bg-black/60 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
-                />
-                <Search className="w-4 h-4 text-museum-secondary absolute top-1/2 -translate-y-1/2 start-3" />
-              </div>
-            </div>
-
-            <div className="rounded-3xl bg-obsidian-surface/80 border border-museum-border overflow-hidden shadow-art-card">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-start">
-                  <thead>
-                    <tr className="border-b border-museum-divider bg-black/40 text-museum-secondary font-mono uppercase text-[10px]">
-                      <th className="py-3 px-4 text-start">Student Artist</th>
-                      <th className="py-3 px-4 text-start">Department</th>
-                      <th className="py-3 px-4 text-start">Cohort Year</th>
-                      <th className="py-3 px-4 text-center">Linked Works</th>
-                      <th className="py-3 px-4 text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-museum-divider">
-                    {filteredStudents.map((student) => (
-                      <tr key={student.id} className="hover:bg-white/[0.02] transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="relative w-11 h-11 rounded-full overflow-hidden bg-obsidian-elevated shrink-0 border border-gold/40">
-                              <SafeImage src={student.avatarUrl} alt={student.fullName.en} fill className="object-cover" />
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-bold text-parchment-pure truncate max-w-[200px]">
-                                {student?.fullName?.[locale] || student?.fullName?.ckb || student?.fullName?.en || ''}
-                              </span>
-                              <span className="text-[11px] text-museum-secondary truncate">
-                                {student?.fullName?.en || ''}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-4 text-museum-secondary">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-white/5 border border-white/5">
-                            {student?.department?.[locale] || student?.department?.ckb || student?.department?.en || ''}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4 font-mono text-gold">
-                          Class of {student.graduationYear}
-                        </td>
-
-                        <td className="py-3 px-4 text-center font-mono text-parchment">
-                          {student.artworkSlugs?.length || 0} works
-                        </td>
-
-                        <td className="py-3 px-4 text-end">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Link
-                              href={`/admin/students/${student.id}/edit`}
-                              className="p-1.5 rounded-lg hover:bg-gold/15 text-museum-secondary hover:text-gold hover:shadow-gold-glow transition-all"
-                              title={locale === 'ckb' ? 'دەستکاریکردنی خوێندکار' : locale === 'ar' ? 'تعديل بيانات الطالب' : 'Edit Student'}
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </Link>
-
-                            <Link
-                              href={`/students/${student.id}`}
-                              className="p-1.5 rounded-lg hover:bg-white/10 text-museum-secondary hover:text-gold transition-colors"
-                              title="Inspect Student Portfolio"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Link>
-
-                            <button
-                              onClick={() => {
-                                if (confirm(`Remove profile of "${student.fullName.en}"?`)) {
-                                  deleteStudent(student.id);
-                                }
-                              }}
-                              className="p-1.5 rounded-lg hover:bg-red-400/10 text-museum-secondary hover:text-red-400 transition-colors"
-                              title="Delete Student"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 4: Faculty & Board Registry */}
-        {activeTab === 'faculty' && (
-          <div className="flex flex-col gap-5 print:hidden">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-obsidian-surface/60 border border-museum-border">
-              <div className="relative w-full sm:w-80">
-                <input
-                  type="text"
-                  value={facultySearchQuery}
-                  onChange={(e) => setFacultySearchQuery(e.target.value)}
-                  placeholder={locale === 'ckb' ? 'گەڕان لە مامۆستایاندا...' : 'Search faculty members...'}
-                  className="w-full ps-9 pe-4 py-2 rounded-xl bg-black/60 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
-                />
-                <Search className="w-4 h-4 text-museum-secondary absolute top-1/2 -translate-y-1/2 start-3" />
-              </div>
-            </div>
-
-            <div className="rounded-3xl bg-obsidian-surface/80 border border-museum-border overflow-hidden shadow-art-card">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-start">
-                  <thead>
-                    <tr className="border-b border-museum-divider bg-black/40 text-museum-secondary font-mono uppercase text-[10px]">
-                      <th className="py-3 px-4 text-start">Faculty Member</th>
-                      <th className="py-3 px-4 text-start">Leadership Post</th>
-                      <th className="py-3 px-4 text-start">Department</th>
-                      <th className="py-3 px-4 text-start">Official Email</th>
-                      <th className="py-3 px-4 text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-museum-divider">
-                    {filteredFaculty.map((member) => (
-                      <tr key={member.id} className="hover:bg-white/[0.02] transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-obsidian-elevated shrink-0 border border-gold/40">
-                              <SafeImage src={member.avatarUrl} alt={member.name.en} fill className="object-cover" />
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-bold text-parchment-pure truncate max-w-[200px]">
-                                {member?.name?.[locale] || member?.name?.ckb || member?.name?.en || ''}
-                              </span>
-                              <span className="text-[11px] text-museum-secondary truncate">
-                                {member?.name?.en || ''}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-4 text-gold font-medium">
-                          {member?.role?.[locale] || member?.role?.ckb || member?.role?.en || ''}
-                        </td>
-
-                        <td className="py-3 px-4 text-museum-secondary">
-                          {member?.department?.[locale] || member?.department?.ckb || member?.department?.en || ''}
-                        </td>
-
-                        <td className="py-3 px-4 font-mono text-[11px] text-museum-secondary">
-                          {member.contactEmail}
-                        </td>
-
-                        <td className="py-3 px-4 text-end">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Link
-                              href={`/admin/faculty/${member.id}/edit`}
-                              className="p-1.5 rounded-lg hover:bg-gold/15 text-museum-secondary hover:text-gold hover:shadow-gold-glow transition-all"
-                              title={locale === 'ckb' ? 'دەستکاریکردنی زانیاری مامۆستا' : locale === 'ar' ? 'تعديل بيانات الأستاذ' : 'Edit Faculty Member'}
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </Link>
-
-                            <Link
-                              href="/about/faculty"
-                              className="p-1.5 rounded-lg hover:bg-white/10 text-museum-secondary hover:text-gold transition-colors"
-                              title="Inspect Faculty Showcase"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Link>
-
-                            <button
-                              onClick={() => {
-                                if (confirm(`Remove faculty member "${member.name.en}"?`)) {
-                                  deleteFaculty(member.id);
-                                }
-                              }}
-                              className="p-1.5 rounded-lg hover:bg-red-400/10 text-museum-secondary hover:text-red-400 transition-colors"
-                              title="Remove Faculty Member"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 5: Visiting Artists & Collaborators Registry */}
-        {activeTab === 'collaborators' && (
-          <div className="flex flex-col gap-5 print:hidden">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-obsidian-surface/60 border border-museum-border">
-              <div className="relative w-full sm:w-80">
-                <input
-                  type="text"
-                  value={collaboratorSearchQuery}
-                  onChange={(e) => setCollaboratorSearchQuery(e.target.value)}
-                  placeholder={locale === 'ckb' ? 'گەڕان لە هاوبەشەکاندا...' : 'Search visiting artists...'}
-                  className="w-full ps-9 pe-4 py-2 rounded-xl bg-black/60 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
-                />
-                <Search className="w-4 h-4 text-museum-secondary absolute top-1/2 -translate-y-1/2 start-3" />
-              </div>
-            </div>
-
-            <div className="rounded-3xl bg-obsidian-surface/80 border border-museum-border overflow-hidden shadow-art-card">
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-start">
-                  <thead>
-                    <tr className="border-b border-museum-divider bg-black/40 text-museum-secondary font-mono uppercase text-[10px]">
-                      <th className="py-3 px-4 text-start">Collaborator / Artist</th>
-                      <th className="py-3 px-4 text-start">Type & Year</th>
-                      <th className="py-3 px-4 text-start">Country / Origin</th>
-                      <th className="py-3 px-4 text-center">Photos</th>
-                      <th className="py-3 px-4 text-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-museum-divider">
-                    {filteredCollaborators.map((collab) => (
-                      <tr key={collab.id} className="hover:bg-white/[0.02] transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="relative w-11 h-11 rounded-2xl overflow-hidden bg-obsidian-elevated shrink-0 border border-gold/40">
-                              <SafeImage src={collab.avatarUrl} alt={collab.name.en} fill className="object-cover" />
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-bold text-parchment-pure truncate max-w-[200px]">
-                                {collab?.name?.[locale] || collab?.name?.ckb || collab?.name?.en || ''}
-                              </span>
-                              <span className="text-[11px] text-museum-secondary truncate">
-                                {collab?.artistTitle?.[locale] || collab?.artistTitle?.ckb || collab?.artistTitle?.en || ''}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-4 text-museum-secondary">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-gold/15 text-gold border border-gold/30">
-                            {collab?.collaborationTypeLabel?.[locale] || collab?.collaborationTypeLabel?.ckb || collab?.collaborationTypeLabel?.en || ''} • {collab.collaborationYear}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4 text-parchment font-mono">
-                          {collab?.country?.[locale] || collab?.country?.ckb || collab?.country?.en || ''}
-                        </td>
-
-                        <td className="py-3 px-4 text-center font-mono text-gold">
-                          {collab.galleryPhotos?.length || 0} photos
-                        </td>
-
-                        <td className="py-3 px-4 text-end">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Link
-                              href={`/admin/collaborators/${collab.id}/edit`}
-                              className="p-1.5 rounded-lg hover:bg-gold/15 text-museum-secondary hover:text-gold hover:shadow-gold-glow transition-all"
-                              title={locale === 'ckb' ? 'دەستکاریکردنی هونەرمەندی هاوبەش' : locale === 'ar' ? 'تعديل بيانات المتعاون' : 'Edit Collaborator'}
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </Link>
-
-                            <Link
-                              href="/collaborators"
-                              className="p-1.5 rounded-lg hover:bg-white/10 text-museum-secondary hover:text-gold transition-colors"
-                              title="Inspect Collaborators Directory"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Link>
-
-                            <button
-                              onClick={() => {
-                                if (confirm(`Remove collaborator "${collab.name.en}"?`)) {
-                                  deleteCollaborator(collab.id);
-                                }
-                              }}
-                              className="p-1.5 rounded-lg hover:bg-red-400/10 text-museum-secondary hover:text-red-400 transition-colors"
-                              title="Delete Collaborator"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 6: Batch QR Plaque Studio */}
-        {activeTab === 'plaques' && (
-          <QRBatchStudio artworks={artworks} />
-        )}
-
-        {/* Tab 7: Official Academic Departments Configuration */}
-        {activeTab === 'departments' && (
-          <DepartmentConfigEditor />
-        )}
-
-        {/* Tab 8: Virtual Gallery Settings & Ambient Multi-Track Audio Registry */}
-        {activeTab === 'settings' && (
-          <div className="flex flex-col gap-6">
-            {/* Header Banner */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-obsidian-surface/60 border border-museum-border shadow-art-card flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gold/15 text-gold border border-gold/30 flex items-center justify-center shadow-gold-glow-sm">
-                  <SlidersHorizontal className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] text-gold font-mono tracking-widest uppercase block">
-                    3D VIRTUAL TOUR AMBIENT PLAYLIST
+        <div className="space-y-6 w-full">
+          {/* ── Tab 1: Overview (پوختە) ── */}
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              <div className={`p-6 sm:p-8 rounded-3xl ${cardSurface} flex flex-col sm:flex-row sm:items-center justify-between gap-5`}>
+                <div className="space-y-1.5">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 dark:bg-gold/15 text-indigo-700 dark:text-gold text-[11px] font-bold">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{locale === 'ckb' ? 'ستۆدیۆی بەڕێوەبردنی ئەرشیف' : 'Archive Studio'}</span>
                   </span>
-                  <h2 className="text-xl sm:text-2xl font-bold text-parchment-pure font-serif">
+                  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-serif">
                     {locale === 'ckb'
-                      ? 'ڕێکخستنەکانی مۆسیقای باکگراوندی هۆڵی 3D'
-                      : locale === 'ar'
-                      ? 'إعدادات الموسيقى المحيطية للمعرض الافتراضي'
-                      : 'Virtual Gallery Ambient Audio Registry'}
-                  </h2>
+                      ? 'بەخێربێیت بۆ پانێڵی بەڕێوەبردن'
+                      : 'Curatorial Dashboard Overview'}
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">
+                    {locale === 'ckb'
+                      ? 'لێرەوە بە شێوەیەکی خێرا بەرهەم، خوێندکار، ستاف و هەموو بەشەکانی مۆزەخانە بەڕێوەببە.'
+                      : 'Manage artworks, students, staff, partners, and museum settings.'}
+                  </p>
                 </div>
+
+                <Link
+                  href="/admin/artworks/new"
+                  className="px-6 py-3.5 rounded-full bg-gradient-to-r from-indigo-600 to-indigo-500 dark:from-gold dark:to-amber-500 text-white dark:text-obsidian font-extrabold text-xs sm:text-sm shadow-lg hover:opacity-95 transition-opacity flex items-center justify-center gap-2 shrink-0"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>{locale === 'ckb' ? 'زیادکردنی بەرهەمی نوێ' : 'Add New Artwork'}</span>
+                </Link>
               </div>
 
-              <span className="px-4 py-1.5 rounded-full text-xs font-mono bg-white/5 border border-white/10 text-gold">
-                {gallerySettings?.ambientTracks?.length || 0} {locale === 'ckb' ? 'تراک لە پێڕستدا' : 'Active Tracks'}
-              </span>
-            </div>
+              {/* 5 Clean Core Stat Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedArtDept('all');
+                    setActiveTab('artworks');
+                  }}
+                  className={`p-4 sm:p-5 rounded-3xl ${cardSurface} text-start hover:border-indigo-400 dark:hover:border-gold transition-colors cursor-pointer`}
+                >
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-bold">
+                      {locale === 'ckb' ? 'کۆی بەرهەمەکان' : 'Total Artworks'}
+                    </span>
+                    <Palette className="w-4 h-4 text-indigo-600 dark:text-gold" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2 font-serif">
+                    {deptCounts.all}
+                  </p>
+                </button>
 
-            {/* Upload New Track Card */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-obsidian-surface/60 border border-museum-border shadow-art-card flex flex-col gap-6">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-gold/15 text-gold border border-gold/30 flex items-center justify-center">
-                  <Music className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-parchment-pure font-serif">
-                    {locale === 'ckb' ? 'بارکردنی تراکی دەنگی نوێ' : 'Upload New Ambient Track'}
-                  </h3>
-                  <p className="text-xs text-museum-secondary">
-                    {locale === 'ckb'
-                      ? 'فایلی دەنگی لۆکاڵی (.mp3, .wav, .m4a) لە ئامێرەکەتەوە هەڵبژێرە یان لینک بنووسە'
-                      : 'Upload local audio files or direct audio streaming links for the 3D gallery tour'}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedArtDept('painting');
+                    setActiveTab('artworks');
+                  }}
+                  className={`p-4 sm:p-5 rounded-3xl ${cardSurface} text-start hover:border-rose-400 transition-colors cursor-pointer`}
+                >
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-bold">{locale === 'ckb' ? 'شێوەکاری' : 'Painting'}</span>
+                    <Palette className="w-4 h-4 text-rose-500" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2 font-serif">
+                    {deptCounts.painting}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedArtDept('sculpture');
+                    setActiveTab('artworks');
+                  }}
+                  className={`p-4 sm:p-5 rounded-3xl ${cardSurface} text-start hover:border-indigo-400 transition-colors cursor-pointer`}
+                >
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-bold">{locale === 'ckb' ? 'پەیکەرسازی' : 'Sculpture'}</span>
+                    <Box className="w-4 h-4 text-indigo-500" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2 font-serif">
+                    {deptCounts.sculpture}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedArtDept('ceramics');
+                    setActiveTab('artworks');
+                  }}
+                  className={`p-4 sm:p-5 rounded-3xl ${cardSurface} text-start hover:border-orange-400 transition-colors cursor-pointer`}
+                >
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-bold">{locale === 'ckb' ? 'سیرامیک' : 'Ceramics'}</span>
+                    <Layers className="w-4 h-4 text-orange-500" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2 font-serif">
+                    {deptCounts.ceramics}
+                  </p>
+                </button>
+
+                <div className={`p-4 sm:p-5 rounded-3xl ${cardSurface} text-start col-span-2 sm:col-span-1`}>
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-bold">{locale === 'ckb' ? 'مۆدێلی 3D' : '3D Models'}</span>
+                    <Box className="w-4 h-4 text-amber-500 dark:text-gold" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-amber-600 dark:text-gold mt-2 font-serif">
+                    {deptCounts.models3D}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                <FileUploadDropzone
-                  mediaType="audio"
-                  value={newTrackUrl}
-                  fileName={newTrackFileName}
-                  label={locale === 'ckb' ? 'فایلی دەنگی تراک' : 'Ambient Audio File'}
-                  description={locale === 'ckb' ? 'فایلی دەنگی باکگراوندی هۆڵی 3D' : 'Background music track'}
-                  onChange={(url, name) => {
-                    setNewTrackUrl(url);
-                    if (name) {
-                      setNewTrackFileName(name);
-                      if (!newTrackTitle) {
-                        setNewTrackTitle(name.replace(/\.[^/.]+$/, ''));
-                      }
-                    }
-                  }}
-                />
-
-                <div className="flex flex-col justify-between gap-5 p-6 rounded-2xl bg-black/40 border border-white/5 h-full">
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs font-mono text-gold uppercase tracking-wider">
-                      {locale === 'ckb' ? 'ناوی تراک (Track Title)' : 'Track Title'}
-                    </label>
-                    <input
-                      type="text"
-                      value={newTrackTitle}
-                      onChange={(e) => setNewTrackTitle(e.target.value)}
-                      placeholder={locale === 'ckb' ? 'نموونە: ئاوازی تاری کلاسیکی کوردی' : 'e.g. Kurdish Classical Ambient Strings'}
-                      className="w-full px-4 py-3 rounded-xl bg-obsidian-elevated border border-white/10 focus:border-gold text-parchment text-sm outline-none transition-colors"
-                    />
-                    <p className="text-[11px] text-museum-caption">
-                      {locale === 'ckb'
-                        ? 'ئەم ناونیشانە ڕاستەوخۆ لە مۆسیقاژەنی پێشانگای خەیاڵیدا بۆ سەردانکەران پیشاندەدرێت.'
-                        : 'This title will be displayed in the glassmorphism music player inside the Virtual Tour.'}
-                    </p>
-                  </div>
-
+              {/* Recent Artworks Preview */}
+              <div className={`p-5 sm:p-6 rounded-3xl ${cardSurface} space-y-4`}>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                    {locale === 'ckb' ? 'نوێترین بەرهەمەکان' : 'Recent Artworks'}
+                  </h2>
                   <button
-                    onClick={() => {
-                      if (!newTrackUrl.trim()) {
-                        alert(locale === 'ckb' ? 'تکایە سەرەتا فایلی دەنگی باربکە!' : 'Please upload or provide an audio file first!');
-                        return;
-                      }
-                      const title = newTrackTitle.trim() || newTrackFileName.replace(/\.[^/.]+$/, '') || `Ambient Track #${(gallerySettings?.ambientTracks?.length || 0) + 1}`;
-                      const newTrack: AmbientTrack = {
-                        id: `track-${Date.now()}`,
-                        title,
-                        url: newTrackUrl.trim(),
-                      };
-                      updateGallerySettings({
-                        ambientTracks: [...(gallerySettings?.ambientTracks || []), newTrack],
-                      });
-                      setNewTrackTitle('');
-                      setNewTrackUrl('');
-                      setNewTrackFileName('');
-                    }}
-                    disabled={!newTrackUrl}
-                    className="w-full py-3.5 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow hover:shadow-gold-glow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                    type="button"
+                    onClick={() => setActiveTab('artworks')}
+                    className="text-xs font-bold text-indigo-600 dark:text-gold flex items-center gap-1 hover:underline cursor-pointer"
                   >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>{locale === 'ckb' ? 'زیادکردن بۆ پێڕستی مۆسیقای پێشانگا' : 'Add to Ambient Playlist'}</span>
+                    <span>{locale === 'ckb' ? 'بینینی هەمووی' : 'View All'}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {artworks.slice(0, 6).map((art) => (
+                    <Link
+                      key={art.id}
+                      href={`/admin/artworks/${art.slug}/edit`}
+                      className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-black/30 border border-slate-200/70 dark:border-white/10 hover:border-indigo-400 dark:hover:border-gold/50 transition-colors"
+                    >
+                      <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 bg-slate-200 dark:bg-black">
+                        <SafeImage src={art.imageUrl} alt={art.title.en} fill className="object-cover" />
+                      </div>
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {art?.title?.[locale] || art?.title?.ckb || art?.title?.en || ''}
+                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {art?.artist?.[locale] || art?.artist?.ckb || art?.artist?.en || ''}
+                        </span>
+                        <span
+                          className={`mt-1 w-fit px-2 py-0.5 rounded-full text-[9px] font-bold border ${getDeptBadgeClasses(
+                            art
+                          )}`}
+                        >
+                          {getDeptBadgeLabel(art)}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
                 </div>
               </div>
             </div>
+          )}
 
-            {/* Ambient Playlist List View */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-obsidian-surface/60 border border-museum-border shadow-art-card flex flex-col gap-5">
-              <div className="flex items-center justify-between border-b border-museum-divider pb-4">
-                <div className="flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-gold" />
-                  <h3 className="text-sm font-bold text-parchment-pure font-serif">
-                    {locale === 'ckb' ? 'تراکە چالاکەکانی پێڕستی پێشانگا' : 'Active Playlist in 3D Gallery'}
-                  </h3>
+          {/* ── Tab 2: Artworks Manager (بەرهەمەکان) ── */}
+          {activeTab === 'artworks' && (
+            <div className="space-y-5">
+              <div className={`p-4 sm:p-5 rounded-3xl ${cardSurface} flex flex-col gap-4`}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="relative flex-1 max-w-md">
+                    <input
+                      type="text"
+                      value={artSearchQuery}
+                      onChange={(e) => setArtSearchQuery(e.target.value)}
+                      placeholder={
+                        locale === 'ckb'
+                          ? 'گەڕان بەپێی ناوی بەرهەم یان هونەرمەند...'
+                          : 'Search artworks or artists...'
+                      }
+                      className="w-full ps-10 pe-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none focus:border-indigo-500 dark:focus:border-gold"
+                    />
+                    <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                  </div>
+
+                  <Link
+                    href="/admin/artworks/new"
+                    className="px-4 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shrink-0"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    <span>{locale === 'ckb' ? 'زیادکردنی بەرهەم' : 'Add Artwork'}</span>
+                  </Link>
                 </div>
-                <span className="text-xs text-museum-secondary font-mono">
-                  {gallerySettings?.ambientTracks?.length || 0} Tracks
-                </span>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: 'all', label: locale === 'ckb' ? 'هەمووی' : 'All', count: deptCounts.all },
+                      {
+                        id: 'painting',
+                        label: locale === 'ckb' ? 'شێوەکاری' : 'Painting',
+                        count: deptCounts.painting,
+                      },
+                      {
+                        id: 'sculpture',
+                        label: locale === 'ckb' ? 'پەیکەرسازی' : 'Sculpture',
+                        count: deptCounts.sculpture,
+                      },
+                      {
+                        id: 'ceramics',
+                        label: locale === 'ckb' ? 'سیرامیک' : 'Ceramics',
+                        count: deptCounts.ceramics,
+                      },
+                    ] as const
+                  ).map((dept) => {
+                    const active = selectedArtDept === dept.id;
+                    return (
+                      <button
+                        key={dept.id}
+                        type="button"
+                        onClick={() => setSelectedArtDept(dept.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-indigo-600 dark:bg-gold text-white dark:text-obsidian shadow-sm'
+                            : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        <span>{dept.label}</span>
+                        <span className="text-[10px] opacity-80 font-mono">({dept.count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {gallerySettings?.ambientTracks && gallerySettings.ambientTracks.length > 0 ? (
-                <div className="flex flex-col divide-y divide-museum-divider/60">
-                  {gallerySettings.ambientTracks.map((track, idx) => (
-                    <div
-                      key={track.id}
-                      className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white/[0.01] transition-colors rounded-xl px-2"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-gold/10 text-gold border border-gold/30 flex items-center justify-center shrink-0 font-mono text-xs font-bold">
-                          {idx + 1}
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                          <h4 className="text-sm font-bold text-parchment-pure truncate">
-                            {track.title}
-                          </h4>
-                          <span className="text-[11px] font-mono text-museum-caption truncate max-w-md">
-                            {track.url}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {filteredArtworks.map((art) => (
+                  <div
+                    key={art.id}
+                    className={`rounded-3xl ${cardSurface} overflow-hidden flex flex-col justify-between transition-colors hover:border-indigo-400/60 dark:hover:border-gold/40`}
+                  >
+                    <div>
+                      <div className="relative h-44 w-full bg-slate-100 dark:bg-black/60">
+                        <SafeImage src={art.imageUrl} alt={art.title.en} fill className="object-cover" />
+                        <div className="absolute top-3 start-3 flex items-center gap-1.5">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold border bg-white/95 dark:bg-black/80 ${getDeptBadgeClasses(
+                              art
+                            )}`}
+                          >
+                            {getDeptBadgeLabel(art)}
                           </span>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggle3DStatus(art.id);
+                            showToast(
+                              locale === 'ckb' ? 'دۆخی 3D نوێکرایەوە' : 'Updated 3D status'
+                            );
+                          }}
+                          className={`absolute top-3 end-3 px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 border cursor-pointer ${
+                            art.has3DModel
+                              ? 'bg-amber-500 text-white border-amber-300'
+                              : 'bg-black/75 text-white/85 border-white/20'
+                          }`}
+                        >
+                          <Box className="w-3 h-3" />
+                          <span>{art.has3DModel ? '3D' : '2D'}</span>
+                        </button>
                       </div>
 
-                      <div className="flex items-center gap-4 shrink-0">
-                        {/* Audio Preview Player with IndexedDB Resolution */}
-                        <AdminTrackAudioPreview url={track.url} />
+                      <div className="p-4 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                            {art?.title?.[locale] || art?.title?.ckb || art?.title?.en || ''}
+                          </h3>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-gold shrink-0">
+                            {art.year}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {art?.artist?.[locale] || art?.artist?.ckb || art?.artist?.en || ''}
+                        </p>
+                      </div>
+                    </div>
 
-                        {/* Delete Track Button */}
+                    <div className="px-4 py-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2 bg-slate-50 dark:bg-black/25">
+                      <Link
+                        href={`/admin/artworks/${art.slug}/edit`}
+                        className="px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-gold/15 text-indigo-700 dark:text-gold text-xs font-bold flex items-center gap-1.5 hover:bg-indigo-100 dark:hover:bg-gold/25 transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>{locale === 'ckb' ? 'دەستکاری' : 'Edit'}</span>
+                      </Link>
+
+                      <div className="flex items-center gap-1">
                         <button
+                          type="button"
+                          onClick={() => setQrTargetArtwork(art)}
+                          className="p-2 rounded-xl text-slate-500 dark:text-gold hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                          title="QR Code"
+                        >
+                          <QrCode className="w-4 h-4" />
+                        </button>
+                        <Link
+                          href={`/artworks/${art.slug}`}
+                          className="p-2 rounded-xl text-slate-500 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors"
+                          title="View Artwork"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Link>
+                        <button
+                          type="button"
                           onClick={() => {
-                            if (confirm(`Remove track "${track.title}" from ambient playlist?`)) {
-                              updateGallerySettings({
-                                ambientTracks: gallerySettings.ambientTracks.filter((t) => t.id !== track.id),
-                              });
+                            if (
+                              confirm(
+                                locale === 'ckb'
+                                  ? 'دڵنیایت لە سڕینەوەی ئەم بەرهەمە؟'
+                                  : 'Delete this artwork?'
+                              )
+                            ) {
+                              deleteArtwork(art.id);
+                              showToast(
+                                locale === 'ckb'
+                                  ? 'بەرهەمەکە بە سەرکەوتوویی سڕایەوە'
+                                  : 'Artwork deleted'
+                              );
                             }
                           }}
-                          className="p-2 rounded-lg hover:bg-red-400/10 text-museum-secondary hover:text-red-400 transition-colors cursor-pointer"
-                          title="Delete Track"
+                          className="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          title="Delete"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-8 text-center text-xs text-museum-secondary border border-dashed border-white/10 rounded-2xl">
-                  {locale === 'ckb'
-                    ? 'هیچ تراکێکی دەنگی بۆ پێشانگاکە بەردەست نییە. لە سەرەوە دەتوانیت فایلی دەنگی زیاد بکەیت.'
-                    : 'No ambient tracks cataloged. Upload audio files above to equip the 3D gallery with background music.'}
-                </div>
-              )}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
 
-      {/* Unique Artwork QR Code & Physical Plaque Generator Modal */}
-      <ArtworkQRModal
-        artwork={qrTargetArtwork}
-        isOpen={Boolean(qrTargetArtwork)}
-        onClose={() => setQrTargetArtwork(null)}
-      />
+          {/* ── Tab 3: Tools / Materials (کەرەستەکان) ── */}
+          {activeTab === 'tools' && (
+            <div className="space-y-4">
+              <div className={`p-4 rounded-3xl ${cardSurface} flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+                <div className="relative flex-1 max-w-md">
+                  <input
+                    type="text"
+                    value={toolSearchQuery}
+                    onChange={(e) => setToolSearchQuery(e.target.value)}
+                    placeholder={locale === 'ckb' ? 'گەڕان لە کەرەستەکان...' : 'Search materials...'}
+                    className="w-full ps-10 pe-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsToolModalOpen(true)}
+                  className="px-4 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{locale === 'ckb' ? '+ زیادکردنی کەرەستە' : '+ Add Material'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {filteredTools.map((tool) => (
+                  <div
+                    key={tool.id}
+                    className={`p-4 rounded-2xl ${cardSurface} flex items-center justify-between gap-3`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0">
+                        <SafeImage src={tool.imageUrl} alt={tool.name.en} fill className="object-cover" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {tool?.name?.[locale] || tool?.name?.ckb || tool?.name?.en || ''}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {tool?.categoryLabel?.[locale] || tool?.categoryLabel?.ckb || ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Link
+                        href={`/admin/tools/${tool.slug}/edit`}
+                        className="p-2 rounded-xl text-indigo-600 dark:text-gold hover:bg-slate-100 dark:hover:bg-white/10"
+                        title={locale === 'ckb' ? 'دەستکاری' : 'Edit'}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm(`Delete "${tool.name.en}"?`)) {
+                            deleteTool(tool.id);
+                            showToast(locale === 'ckb' ? 'کەرەستەکە سڕایەوە' : 'Material removed');
+                          }
+                        }}
+                        className="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Tab 4: Students (خوێندکاران) ── */}
+          {activeTab === 'students' && (
+            <div className="space-y-4">
+              <div className={`p-4 rounded-3xl ${cardSurface} flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+                <div className="relative flex-1 max-w-md">
+                  <input
+                    type="text"
+                    value={studentSearchQuery}
+                    onChange={(e) => setStudentSearchQuery(e.target.value)}
+                    placeholder={locale === 'ckb' ? 'گەڕان لە خوێندکاران...' : 'Search students...'}
+                    className="w-full ps-10 pe-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStudentModal({ open: true, mode: 'create', data: null })}
+                  className="px-4 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{locale === 'ckb' ? '+ زیادکردنی خوێندکار' : '+ Add Student'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {filteredStudents.map((student) => (
+                  <div
+                    key={student.id}
+                    className={`p-4 rounded-2xl ${cardSurface} flex items-center justify-between gap-3`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded-full overflow-hidden shrink-0 border border-indigo-300 dark:border-gold/40">
+                        <SafeImage
+                          src={student.avatarUrl}
+                          alt={student.fullName.en}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {student?.fullName?.[locale] || student?.fullName?.ckb || student?.fullName?.en || ''}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {student?.department?.[locale] || ''} • {student.graduationYear}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStudentModal({ open: true, mode: 'edit', data: student })
+                        }
+                        className="p-2 rounded-xl text-indigo-600 dark:text-gold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                        title={locale === 'ckb' ? 'دەستکاری' : 'Edit'}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              locale === 'ckb'
+                                ? `دڵنیایت لە سڕینەوەی خوێندکار (${student.fullName.ckb})؟`
+                                : `Remove "${student.fullName.en}"?`
+                            )
+                          ) {
+                            deleteStudent(student.id);
+                            showToast(locale === 'ckb' ? 'خوێندکارەکە سڕایەوە' : 'Student deleted');
+                          }
+                        }}
+                        className="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        title={locale === 'ckb' ? 'سڕینەوە' : 'Delete'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Tab 5: Administration Staff / Faculty (دەستەی کارگێڕی) ── */}
+          {activeTab === 'faculty' && (
+            <div className="space-y-4">
+              <div className={`p-4 rounded-3xl ${cardSurface} flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+                <div className="relative flex-1 max-w-md">
+                  <input
+                    type="text"
+                    value={facultySearchQuery}
+                    onChange={(e) => setFacultySearchQuery(e.target.value)}
+                    placeholder={locale === 'ckb' ? 'گەڕان لە مامۆستایان...' : 'Search staff...'}
+                    className="w-full ps-10 pe-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStaffModal({ open: true, mode: 'create', data: null })}
+                  className="px-4 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{locale === 'ckb' ? '+ زیادکردنی مامۆستا / کارگێڕ' : '+ Add Staff'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {filteredFaculty.map((member) => (
+                  <div
+                    key={member.id}
+                    className={`p-4 rounded-2xl ${cardSurface} flex items-center justify-between gap-3`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0">
+                        <SafeImage src={member.avatarUrl} alt={member.name.en} fill className="object-cover" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {member?.name?.[locale] || member?.name?.ckb || member?.name?.en || ''}
+                        </h3>
+                        <p className="text-[11px] text-indigo-600 dark:text-gold truncate">
+                          {member?.role?.[locale] || member?.role?.ckb || ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setStaffModal({ open: true, mode: 'edit', data: member })}
+                        className="p-2 rounded-xl text-indigo-600 dark:text-gold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                        title={locale === 'ckb' ? 'دەستکاری' : 'Edit'}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              locale === 'ckb'
+                                ? `دڵنیایت لە سڕینەوەی (${member.name.ckb})؟`
+                                : `Remove "${member.name.en}"?`
+                            )
+                          ) {
+                            deleteFaculty(member.id);
+                            showToast(locale === 'ckb' ? 'ئەندامەکە سڕایەوە' : 'Staff deleted');
+                          }
+                        }}
+                        className="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        title={locale === 'ckb' ? 'سڕینەوە' : 'Delete'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Tab 6: Collaborators / Partners (هاوبەشەکان) ── */}
+          {activeTab === 'collaborators' && (
+            <div className="space-y-4">
+              <div className={`p-4 rounded-3xl ${cardSurface} flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+                <div className="relative flex-1 max-w-md">
+                  <input
+                    type="text"
+                    value={collaboratorSearchQuery}
+                    onChange={(e) => setCollaboratorSearchQuery(e.target.value)}
+                    placeholder={locale === 'ckb' ? 'گەڕان لە هاوبەشەکان...' : 'Search collaborators...'}
+                    className="w-full ps-10 pe-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPartnerModal({ open: true, mode: 'create', data: null })}
+                  className="px-4 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{locale === 'ckb' ? '+ زیادکردنی هاوبەش' : '+ Add Partner'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {filteredCollaborators.map((collab) => (
+                  <div
+                    key={collab.id}
+                    className={`p-4 rounded-2xl ${cardSurface} flex items-center justify-between gap-3`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0">
+                        <SafeImage src={collab.avatarUrl} alt={collab.name.en} fill className="object-cover" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {collab?.name?.[locale] || collab?.name?.ckb || collab?.name?.en || ''}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {collab?.artistTitle?.[locale] || collab?.country?.[locale] || ''} • {collab.collaborationYear}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPartnerModal({ open: true, mode: 'edit', data: collab })
+                        }
+                        className="p-2 rounded-xl text-indigo-600 dark:text-gold hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                        title={locale === 'ckb' ? 'دەستکاری' : 'Edit'}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              locale === 'ckb'
+                                ? `دڵنیایت لە سڕینەوەی (${collab.name.ckb})؟`
+                                : `Remove "${collab.name.en}"?`
+                            )
+                          ) {
+                            deleteCollaborator(collab.id);
+                            showToast(locale === 'ckb' ? 'هاوبەشەکە سڕایەوە' : 'Partner deleted');
+                          }
+                        }}
+                        className="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        title={locale === 'ckb' ? 'سڕینەوە' : 'Delete'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Tab 7: QR Plaques ── */}
+          {activeTab === 'plaques' && <QRBatchStudio artworks={artworks} onNotify={showToast} />}
+
+          {/* ── Tab 8: Departments Config ── */}
+          {activeTab === 'departments' && <DepartmentConfigEditor onNotify={showToast} />}
+
+          {/* ── Tab 9: Gallery Settings (Ambient Tracks) ── */}
+          {activeTab === 'settings' && (
+            <div className="space-y-6">
+              <div className={`p-6 rounded-3xl ${cardSurface} space-y-5`}>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/15 dark:bg-gold/15 text-indigo-600 dark:text-gold flex items-center justify-center">
+                    <Music className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                      {locale === 'ckb' ? 'مۆسیقای باکگراوندی هۆڵی 3D' : '3D Gallery Ambient Audio'}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {locale === 'ckb'
+                        ? 'زیادکردن و بەڕێوەبردنی تراکە دەنگییەکانی ناو پێشانگا'
+                        : 'Upload ambient tracks for the 3D Virtual Tour'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                  <FileUploadDropzone
+                    mediaType="audio"
+                    value={newTrackUrl}
+                    fileName={newTrackFileName}
+                    label={locale === 'ckb' ? 'فایلی دەنگ' : 'Audio File'}
+                    onChange={(url, name) => {
+                      setNewTrackUrl(url);
+                      if (name) {
+                        setNewTrackFileName(name);
+                        if (!newTrackTitle) setNewTrackTitle(name.replace(/\.[^/.]+$/, ''));
+                      }
+                    }}
+                  />
+
+                  <div className="space-y-4 p-5 rounded-2xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                        {locale === 'ckb' ? 'ناوی تراک' : 'Track Title'}
+                      </label>
+                      <input
+                        type="text"
+                        value={newTrackTitle}
+                        onChange={(e) => setNewTrackTitle(e.target.value)}
+                        placeholder={
+                          locale === 'ckb' ? 'نموونە: ئاوازی کلاسیکی کوردی' : 'Track title...'
+                        }
+                        className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!newTrackUrl.trim()}
+                      onClick={() => {
+                        if (!newTrackUrl.trim()) {
+                          showToast(
+                            locale === 'ckb' ? 'سەرەتا فایلی دەنگی هەڵبژێرە!' : 'Upload audio first!',
+                            'error'
+                          );
+                          return;
+                        }
+                        const title =
+                          newTrackTitle.trim() ||
+                          newTrackFileName.replace(/\.[^/.]+$/, '') ||
+                          `Ambient Track #${(gallerySettings?.ambientTracks?.length || 0) + 1}`;
+                        const newTrack: AmbientTrack = {
+                          id: `track-${Date.now()}`,
+                          title,
+                          url: newTrackUrl.trim(),
+                        };
+                        updateGallerySettings({
+                          ambientTracks: [...(gallerySettings?.ambientTracks || []), newTrack],
+                        });
+                        setNewTrackTitle('');
+                        setNewTrackUrl('');
+                        setNewTrackFileName('');
+                        showToast(
+                          locale === 'ckb'
+                            ? 'تراکە دەنگییەکە بە سەرکەوتوویی زیادکرا!'
+                            : 'Track added to playlist!'
+                        );
+                      }}
+                      className="w-full py-3 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs disabled:opacity-40 cursor-pointer"
+                    >
+                      {locale === 'ckb' ? 'زیادکردن بۆ پێڕست' : 'Add to Playlist'}
+                    </button>
+                  </div>
+                </div>
+
+                {gallerySettings?.ambientTracks?.length > 0 && (
+                  <div className="divide-y divide-slate-200/70 dark:divide-white/10 pt-3">
+                    {gallerySettings.ambientTracks.map((track, idx) => (
+                      <div
+                        key={track.id}
+                        className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-7 h-7 rounded-lg bg-indigo-500/10 dark:bg-gold/15 text-indigo-600 dark:text-gold text-xs font-mono font-bold flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {track.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <AdminTrackAudioPreview url={track.url} />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (confirm(`Delete "${track.title}"?`)) {
+                                updateGallerySettings({
+                                  ambientTracks: gallerySettings.ambientTracks.filter(
+                                    (t) => t.id !== track.id
+                                  ),
+                                });
+                                showToast(
+                                  locale === 'ckb' ? 'تراکەکە سڕایەوە' : 'Track removed'
+                                );
+                              }
+                            }}
+                            className="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Lazy-Loaded Modals (Only mounted when opened) */}
+        {qrTargetArtwork && (
+          <ArtworkQRModal
+            artwork={qrTargetArtwork}
+            isOpen={true}
+            onClose={() => setQrTargetArtwork(null)}
+          />
+        )}
+
+        {isToolModalOpen && (
+          <QuickToolAddModal
+            isOpen={true}
+            onClose={() => setIsToolModalOpen(false)}
+            onToolCreated={() => {
+              showToast(locale === 'ckb' ? 'کەرەستە نوێیەکە زیادکرا!' : 'Material added!');
+            }}
+          />
+        )}
+
+        {studentModal.open && (
+          <StudentFormModal
+            isOpen={true}
+            mode={studentModal.mode}
+            student={studentModal.data}
+            onClose={() => setStudentModal({ open: false, mode: 'create', data: null })}
+            onSave={(data) => {
+              if (studentModal.mode === 'edit') {
+                updateStudent(data.id, data);
+                showToast(
+                  locale === 'ckb'
+                    ? 'زانیاری خوێندکار نوێکرایەوە!'
+                    : 'Student updated!'
+                );
+              } else {
+                addStudent(data);
+                showToast(
+                  locale === 'ckb'
+                    ? 'خوێندکارە نوێیەکە زیادکرا!'
+                    : 'Student added!'
+                );
+              }
+            }}
+          />
+        )}
+
+        {staffModal.open && (
+          <StaffFormModal
+            isOpen={true}
+            mode={staffModal.mode}
+            member={staffModal.data}
+            onClose={() => setStaffModal({ open: false, mode: 'create', data: null })}
+            onSave={(data) => {
+              if (staffModal.mode === 'edit') {
+                updateFaculty(data.id, data);
+                showToast(
+                  locale === 'ckb'
+                    ? 'زانیاری ئەندامی کارگێڕی نوێکرایەوە!'
+                    : 'Staff updated!'
+                );
+              } else {
+                addFaculty(data);
+                showToast(
+                  locale === 'ckb'
+                    ? 'ئەندامی نوێی کارگێڕی زیادکرا!'
+                    : 'Staff added!'
+                );
+              }
+            }}
+          />
+        )}
+
+        {partnerModal.open && (
+          <PartnerFormModal
+            isOpen={true}
+            mode={partnerModal.mode}
+            partner={partnerModal.data}
+            onClose={() => setPartnerModal({ open: false, mode: 'create', data: null })}
+            onSave={(data) => {
+              if (partnerModal.mode === 'edit') {
+                updateCollaborator(data.id, data);
+                showToast(
+                  locale === 'ckb'
+                    ? 'زانیاری هونەرمەندی هاوبەش نوێکرایەوە!'
+                    : 'Partner updated!'
+                );
+              } else {
+                addCollaborator(data);
+                showToast(
+                  locale === 'ckb'
+                    ? 'هونەرمەندی هاوبەش زیادکرا!'
+                    : 'Partner added!'
+                );
+              }
+            }}
+          />
+        )}
+      </AdminShell>
     </AdminAuthGuard>
   );
 }

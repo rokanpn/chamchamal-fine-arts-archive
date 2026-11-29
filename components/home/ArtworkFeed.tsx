@@ -21,11 +21,11 @@ export function ArtworkFeed() {
   return (
     <section id="gallery-feed" className="relative flex flex-col gap-5 sm:gap-8 scroll-mt-24">
       {/* Category Filter Pill Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-stone-200/80 dark:border-museum-divider pb-3 sm:pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-indigo-950/10 dark:border-white/[0.08] pb-3 sm:pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-gold" />
-            <h2 className="text-lg sm:text-2xl font-bold text-stone-900 dark:text-parchment-pure">
+            <span className="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-300 shadow-[0_0_8px_rgba(99,102,241,0.6)]" />
+            <h2 className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-parchment-pure">
               {locale === 'ckb'
                 ? 'پێشانگای بەرهەمە هەڵبژێردراوەکان'
                 : locale === 'ar'
@@ -33,7 +33,7 @@ export function ArtworkFeed() {
                 : 'Curated Permanent Collection'}
             </h2>
           </div>
-          <p className="text-[11px] sm:text-xs text-stone-600 dark:text-museum-secondary mt-0.5 sm:mt-1">
+          <p className="text-[11px] sm:text-xs text-slate-600 dark:text-indigo-100/65 mt-0.5 sm:mt-1">
             {locale === 'ckb'
               ? 'تەواوی شاکارە هونەرییەکان، پەیکەرەکان و نموونە سێ ڕەهەندییەکان'
               : locale === 'ar'
@@ -46,7 +46,7 @@ export function ArtworkFeed() {
         <div
           role="tablist"
           aria-label="Artwork Categories"
-          className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-none no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"
+          className="w-full max-w-full flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-none no-scrollbar px-1 sm:w-auto"
         >
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat.key;
@@ -58,24 +58,24 @@ export function ArtworkFeed() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setSelectedCategory(cat.key)}
-                className={`relative px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors duration-200 select-none flex items-center gap-1.5 sm:gap-2 ${
+                className={`relative px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all duration-200 select-none flex items-center gap-1.5 sm:gap-2 active:scale-95 ${
                   isSelected
-                    ? 'text-stone-950 font-bold'
-                    : 'text-stone-700 dark:text-parchment-muted hover:text-stone-950 dark:hover:text-parchment bg-stone-100 dark:bg-obsidian-surface/60 border border-stone-200 dark:border-museum-border'
+                    ? 'text-white font-bold'
+                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-xl shadow-sm'
                 }`}
               >
-                {/* Active Sliding Gold Pill */}
+                {/* Active Sliding Frosted Gradient Pill */}
                 {isSelected && (
                   <motion.div
                     layoutId="active-category-pill"
                     transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-gold via-[#E8C860] to-gold shadow-gold-glow -z-10"
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 shadow-indigo-glow -z-10"
                   />
                 )}
                 <span>{label}</span>
                 <span
                   className={`text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isSelected ? 'bg-black/20 text-stone-950 font-bold' : 'bg-black/5 dark:bg-white/10 text-stone-600 dark:text-museum-secondary'
+                    isSelected ? 'bg-white/25 text-white font-bold' : 'bg-indigo-500/10 dark:bg-white/10 text-indigo-700 dark:text-indigo-200'
                   }`}
                 >
                   {cat.key === 'all'

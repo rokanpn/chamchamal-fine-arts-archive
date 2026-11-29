@@ -353,38 +353,47 @@ function FreeLookCameraRig({
 }: FreeLookCameraRigProps) {
   const currentYaw = useRef(0);
   const currentPitch = useRef(0);
+  const velRef = useRef({ x: 0, y: 0 });
 
   useFrame((state, delta) => {
     const safeDelta = Number.isFinite(delta) && delta > 0 ? Math.min(delta, 0.1) : 0.016;
 
     // Translation logic: combines moveVector (dual joystick) and moveDirection (keyboard fallback)
-    const effectiveMoveY = moveVector && moveVector.y !== 0
+    const rawMoveY = moveVector && moveVector.y !== 0
       ? moveVector.y
       : (moveDirection !== 0 ? -moveDirection : 0);
-    const effectiveMoveX = moveVector?.x ?? 0;
+    const rawMoveX = moveVector?.x ?? 0;
 
-    if (!isFocused && (effectiveMoveY !== 0 || effectiveMoveX !== 0)) {
-      if (effectiveMoveY !== 0) {
+    // Smooth acceleration & gentle deceleration damping (prevents jerky starts/stops)
+    const desiredVelY = !isFocused ? rawMoveY * WALKING_SPEED : 0;
+    const desiredVelX = !isFocused ? rawMoveX * 4.0 : 0;
+    velRef.current.y = THREE.MathUtils.damp(velRef.current.y, desiredVelY, 8.5, safeDelta);
+    velRef.current.x = THREE.MathUtils.damp(velRef.current.x, desiredVelX, 8.5, safeDelta);
+
+    if (Math.abs(velRef.current.y) < 0.002 && desiredVelY === 0) velRef.current.y = 0;
+    if (Math.abs(velRef.current.x) < 0.002 && desiredVelX === 0) velRef.current.x = 0;
+
+    if (!isFocused && (velRef.current.y !== 0 || velRef.current.x !== 0)) {
+      if (velRef.current.y !== 0) {
         // Pushing forward (+y) walks forward into corridor (-Z)
-        const stepZ = -effectiveMoveY * WALKING_SPEED * safeDelta;
+        const stepZ = -velRef.current.y * safeDelta;
         const safeTargetZ = Number.isFinite(targetZ) ? targetZ : 1.8;
         const nextZ = Math.max(-maxTravelDistance, Math.min(1.8, safeTargetZ + stepZ));
-        if (nextZ !== targetZ) onUpdateTargetZ(nextZ);
+        if (Math.abs(nextZ - targetZ) > 0.0005) onUpdateTargetZ(nextZ);
       }
-      if (effectiveMoveX !== 0 && onUpdateTargetX) {
-        const STRAFE_SPEED = 4.0;
-        const stepX = effectiveMoveX * STRAFE_SPEED * safeDelta;
+      if (velRef.current.x !== 0 && onUpdateTargetX) {
+        const stepX = velRef.current.x * safeDelta;
         const safeTargetX = Number.isFinite(targetX) ? targetX : 0;
         const nextX = Math.max(-1.4, Math.min(1.4, safeTargetX + stepX));
-        if (nextX !== targetX) onUpdateTargetX(nextX);
+        if (Math.abs(nextX - targetX) > 0.0005) onUpdateTargetX(nextX);
       }
     }
 
     const safeTargetZ = Number.isFinite(targetZ) ? targetZ : 1.8;
     const safeTargetX = Number.isFinite(targetX) ? targetX : 0;
-    state.camera.position.x = THREE.MathUtils.damp(state.camera.position.x, safeTargetX, 4.0, safeDelta);
+    state.camera.position.x = THREE.MathUtils.damp(state.camera.position.x, safeTargetX, 7.5, safeDelta);
     state.camera.position.y = 1.7;
-    state.camera.position.z = THREE.MathUtils.damp(state.camera.position.z, safeTargetZ, 4.0, safeDelta);
+    state.camera.position.z = THREE.MathUtils.damp(state.camera.position.z, safeTargetZ, 7.5, safeDelta);
 
     if (!Number.isFinite(state.camera.position.x)) state.camera.position.x = 0;
     if (!Number.isFinite(state.camera.position.y)) state.camera.position.y = 1.7;
@@ -402,7 +411,7 @@ function FreeLookCameraRig({
     if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
     const effectiveTargetYaw = currentYaw.current + yawDiff;
 
-    const dampingSpeed = isFocused ? 7.0 : 12.0;
+    const dampingSpeed = isFocused ? 7.0 : 9.0;
     currentYaw.current = THREE.MathUtils.damp(currentYaw.current, effectiveTargetYaw, dampingSpeed, safeDelta);
     currentPitch.current = THREE.MathUtils.damp(currentPitch.current, safeTargetPitch, dampingSpeed, safeDelta);
 

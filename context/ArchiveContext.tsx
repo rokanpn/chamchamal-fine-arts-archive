@@ -9,18 +9,6 @@ import { FACULTY_DATA } from '@/data/faculty';
 import { Collaborator } from '@/types/collaborators';
 import { COLLABORATORS_DATA } from '@/data/collaborators';
 import { CuratorUser } from '@/types/admin';
-import { 
-  supabase,
-  isSupabaseConfigured,
-  fetchArtworksFromSupabase, 
-  insertArtworkToSupabase, 
-  updateArtworkInSupabase, 
-  deleteArtworkFromSupabase,
-  fetchToolsFromSupabase,
-  insertToolToSupabase,
-  updateToolInSupabase,
-  deleteToolFromSupabase
-} from '@/lib/supabase';
 import {
   saveArtworkAction,
   deleteArtworkAction,
@@ -104,17 +92,16 @@ interface ArchiveContextType {
   // Curatorial Authentication
   isAuthenticated: boolean;
   curator: CuratorUser | null;
-  login: (passcode: string) => boolean;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
   isHydrated: boolean;
 }
 
 const ArchiveContext = createContext<ArchiveContextType | undefined>(undefined);
 
-// ── Storage Keys (Curator Auth & Local Customizations) ─────────────
+// ── Storage Keys (Local Customizations) ─────────────
 const GALLERY_SETTINGS_STORAGE_KEY = 'chamchamal_curated_gallery_settings_v4';
 const DEPARTMENTS_CONFIG_STORAGE_KEY = 'chamchamal_curated_departments_config_v5';
-const AUTH_STORAGE_KEY = 'chamchamal_curator_session_token';
 
 export const DEFAULT_DEPARTMENTS_CONFIG: Record<DepartmentId, DepartmentConfig> = {
   painting: {
@@ -213,54 +200,51 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      const session = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (session === 'authenticated_curator_token') {
-        setIsAuthenticated(true);
-        setCurator(DEMO_CURATOR);
-      }
+      // 1. Check HTTP-only cookie admin session
+      fetch('/api/admin/session', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.authenticated) {
+            setIsAuthenticated(true);
+            setCurator({
+              ...DEMO_CURATOR,
+              id: data.id || DEMO_CURATOR.id,
+              name: data.name || DEMO_CURATOR.name,
+              email: data.email,
+              role: data.role || 'editor',
+            });
+          } else {
+            setIsAuthenticated(false);
+            setCurator(null);
+          }
+        })
+        .catch(() => {});
 
-      // 2. Comprehensive Server & Supabase Live Synchronization
+      // 2. Comprehensive Server Live Synchronization (Neon PostgreSQL)
       const syncLiveArchive = async () => {
         try {
           const liveData = await fetchLiveArchiveDataAction();
 
-          // Sync Artworks directly from Supabase
           if (liveData.artworks && liveData.artworks.length > 0) {
             setArtworks(liveData.artworks);
-          } else {
-            // Check client-side direct Supabase fallback
-            const clientLiveArts = await fetchArtworksFromSupabase();
-            if (clientLiveArts && clientLiveArts.length > 0) {
-              setArtworks(clientLiveArts);
-            }
           }
 
-          // Sync Tools directly from Supabase
           if (liveData.tools && liveData.tools.length > 0) {
             setTools(liveData.tools);
-          } else {
-            const clientLiveTools = await fetchToolsFromSupabase();
-            if (clientLiveTools && clientLiveTools.length > 0) {
-              setTools(clientLiveTools);
-            }
           }
 
-          // Sync Students
           if (liveData.students && liveData.students.length > 0) {
             setStudents(liveData.students);
           }
 
-          // Sync Faculty
           if (liveData.faculty && liveData.faculty.length > 0) {
             setFaculty(liveData.faculty.sort((a, b) => a.order - b.order));
           }
 
-          // Sync Collaborators
           if (liveData.collaborators && liveData.collaborators.length > 0) {
             setCollaborators(liveData.collaborators);
           }
 
-          // Sync Settings
           if (liveData.departmentsConfig) {
             setDepartmentsConfig((prev) => ({ ...prev, ...liveData.departmentsConfig }));
           }
@@ -275,49 +259,6 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
       // Initial live fetch
       syncLiveArchive();
 
-      // Real-time listener for postgres changes on archive tables (only when configured)
-      let channel: any = null;
-      if (isSupabaseConfigured) {
-        channel = supabase
-          .channel('realtime_archive_sync')
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'artworks' },
-            () => {
-              syncLiveArchive();
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'tools' },
-            () => {
-              syncLiveArchive();
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'students' },
-            () => {
-              syncLiveArchive();
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'faculty' },
-            () => {
-              syncLiveArchive();
-            }
-          )
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'collaborators' },
-            () => {
-              syncLiveArchive();
-            }
-          )
-          .subscribe();
-      }
-
       // Revalidate on visibility change (switching tabs, waking screen)
       const handleRevalidate = () => {
         if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
@@ -331,9 +272,6 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
       setIsHydrated(true);
 
       return () => {
-        if (channel) {
-          supabase.removeChannel(channel);
-        }
         window.removeEventListener('visibilitychange', handleRevalidate);
         window.removeEventListener('focus', handleRevalidate);
       };
@@ -347,14 +285,13 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   const addArtwork = (newArt: Artwork) => {
     setArtworks((prev) => [newArt, ...prev.filter((a) => a.id !== newArt.id && a.slug !== newArt.slug)]);
 
-    // Persist via Server Action with direct Supabase fallback
+    // Persist via Server Action (Neon PostgreSQL)
     saveArtworkAction(newArt).then((res) => {
       if (!res.success) {
         console.warn('[ArchiveContext] saveArtworkAction warning:', res.error);
-        insertArtworkToSupabase(newArt);
       }
-    }).catch(() => {
-      insertArtworkToSupabase(newArt);
+    }).catch((err) => {
+      console.warn('[ArchiveContext] saveArtworkAction error:', err);
     });
   };
 
@@ -390,10 +327,9 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
       saveArtworkAction(fullArtwork).then((res) => {
         if (!res.success) {
           console.warn('[ArchiveContext] saveArtworkAction warning:', res.error);
-          updateArtworkInSupabase(resolvedId, updatedData);
         }
-      }).catch(() => {
-        updateArtworkInSupabase(resolvedId, updatedData);
+      }).catch((err) => {
+        console.warn('[ArchiveContext] saveArtworkAction error:', err);
       });
     }
   };
@@ -403,10 +339,10 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
 
     deleteArtworkAction(id).then((res) => {
       if (!res.success) {
-        deleteArtworkFromSupabase(id);
+        console.warn('[ArchiveContext] deleteArtworkAction warning:', res.error);
       }
-    }).catch(() => {
-      deleteArtworkFromSupabase(id);
+    }).catch((err) => {
+      console.warn('[ArchiveContext] deleteArtworkAction error:', err);
     });
   };
 
@@ -433,10 +369,10 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
 
     saveToolAction(newTool).then((res) => {
       if (!res.success) {
-        insertToolToSupabase(newTool);
+        console.warn('[ArchiveContext] saveToolAction warning:', res.error);
       }
-    }).catch(() => {
-      insertToolToSupabase(newTool);
+    }).catch((err) => {
+      console.warn('[ArchiveContext] saveToolAction error:', err);
     });
   };
 
@@ -472,10 +408,10 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     if (fullTool) {
       saveToolAction(fullTool).then((res) => {
         if (!res.success) {
-          updateToolInSupabase(resolvedId, updatedData);
+          console.warn('[ArchiveContext] saveToolAction warning:', res.error);
         }
-      }).catch(() => {
-        updateToolInSupabase(resolvedId, updatedData);
+      }).catch((err) => {
+        console.warn('[ArchiveContext] saveToolAction error:', err);
       });
     }
   };
@@ -485,10 +421,10 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
 
     deleteToolAction(id).then((res) => {
       if (!res.success) {
-        deleteToolFromSupabase(id);
+        console.warn('[ArchiveContext] deleteToolAction warning:', res.error);
       }
-    }).catch(() => {
-      deleteToolFromSupabase(id);
+    }).catch((err) => {
+      console.warn('[ArchiveContext] deleteToolAction error:', err);
     });
   };
 
@@ -630,25 +566,48 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   };
 
   // ── Auth Handlers ──────────────────────────────────────────────────
-  const login = (passcode: string): boolean => {
-    const validKeys = ['chamchamal2026', 'admin', 'curator', 'demo'];
-    if (validKeys.includes(passcode.toLowerCase().trim())) {
+  const login = async (
+    email: string,
+    password: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        return {
+          ok: false,
+          error: data?.error || 'ئیمەیڵ یان وشەی نهێنی هەڵەیە.',
+        };
+      }
       setIsAuthenticated(true);
-      setCurator(DEMO_CURATOR);
-      try {
-        localStorage.setItem(AUTH_STORAGE_KEY, 'authenticated_curator_token');
-      } catch (e) {}
-      return true;
+      setCurator({
+        ...DEMO_CURATOR,
+        id: data.id || DEMO_CURATOR.id,
+        name: data.name || DEMO_CURATOR.name,
+        email: data.email || email,
+        role: data.role || 'editor',
+      });
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: 'نەتوانرا پەیوەندی بە سێرڤەرەوە بکرێت.',
+      };
     }
-    return false;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await fetch('/api/admin/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
     setIsAuthenticated(false);
     setCurator(null);
-    try {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch (e) {}
   };
 
   // ── Settings Handlers ──────────────────────────────────────────────

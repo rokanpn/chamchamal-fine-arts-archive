@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useRef, useMemo, Suspense, useEffect, useCallback, useTransition } from 'react';
+import React, { useState, useRef, useMemo, Suspense, useEffect, useCallback, lazy } from 'react';
 import Link from 'next/link';
 import * as THREE from 'three';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useProgress } from '@react-three/drei';
 import { useArchive, AmbientTrack } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useNavigationTransition } from '@/context/NavigationTransitionContext';
@@ -40,37 +41,44 @@ import {
   RotateCw,
 } from 'lucide-react';
 
-// Scene component imports
-import { LobbyScene, SceneType } from './scenes/LobbyScene';
-import { PaintingScene } from './scenes/PaintingScene';
-import { SculptureScene } from './scenes/SculptureScene';
-import { MixedScene } from './scenes/MixedScene';
+// Scene component imports (keep Lobby immediate; lazy-load heavy halls for fast startup)
+import { LobbyScene, SceneType, LobbyHallId } from './scenes/LobbyScene';
+
+const PaintingScene = lazy(() =>
+  import('./scenes/PaintingScene').then((m) => ({ default: m.PaintingScene }))
+);
+const SculptureScene = lazy(() =>
+  import('./scenes/SculptureScene').then((m) => ({ default: m.SculptureScene }))
+);
+const MixedScene = lazy(() =>
+  import('./scenes/MixedScene').then((m) => ({ default: m.MixedScene }))
+);
+
+// Bridges R3F Suspense fallback state to outer HTML loading bar
+function SceneChunkFallback({ onSuspending }: { onSuspending: (loading: boolean) => void }) {
+  useEffect(() => {
+    onSuspending(true);
+    return () => onSuspending(false);
+  }, [onSuspending]);
+  return null;
+}
+
+// Bridges Drei asset loading progress to outer HUD progress bar
+function AssetProgressReporter({
+  onProgress,
+}: {
+  onProgress: (state: { active: boolean; progress: number }) => void;
+}) {
+  const { active, progress } = useProgress();
+  useEffect(() => {
+    onProgress({ active, progress });
+  }, [active, progress, onProgress]);
+  return null;
+}
 
 // Walking speed constant (used only for HUD logic, actual movement is in scene rigs)
 const ENTRY_BUFFER = 5.0;
 const SPACING_INTERVAL = 5.5;
-
-// High-frequency 60fps controller that maps Right Virtual Joystick to Smooth Free-Look / Panning
-function JoystickLookRigController({
-  joystickLookRef,
-  onRotate,
-}: {
-  joystickLookRef: React.MutableRefObject<{ x: number; y: number }>;
-  onRotate: (deltaYaw: number, deltaPitch: number) => void;
-}) {
-  useFrame((_, delta) => {
-    const look = joystickLookRef.current;
-    if (Math.abs(look.x) > 0.03 || Math.abs(look.y) > 0.03) {
-      const safeDelta = Number.isFinite(delta) && delta > 0 ? Math.min(delta, 0.1) : 0.016;
-      const YAW_SPEED = 2.4;
-      const PITCH_SPEED = 1.8;
-      // Invert look.x so pushing right turns camera right (decreases yaw in Three.js coordinates)
-      onRotate(-look.x * YAW_SPEED * safeDelta, look.y * PITCH_SPEED * safeDelta);
-    }
-  });
-
-  return null;
-}
 
 // Synchronizes Three.js perspective camera aspect ratio and WebGL renderer on iOS Safari rotation/resize
 function CameraAndRendererResizeSync() {
@@ -129,10 +137,41 @@ export function VirtualTourClient() {
   const isExitingToHome = navigatingHref === '/';
 
   // ─────────────────────────────────────────────────────────────
-  // Scene Management State (React 18 Concurrent Transitions)
+  // Scene Management State (Instant Synchronous Hall Switching)
   // ─────────────────────────────────────────────────────────────
   const [currentScene, setCurrentScene] = useState<SceneType>('lobby');
-  const [isPending, startTransition] = useTransition();
+  const [proximityDoor, setProximityDoor] = useState<LobbyHallId | null>(null);
+  const [isChunkLoading, setIsChunkLoading] = useState(false);
+  const [assetLoadState, setAssetLoadState] = useState<{ active: boolean; progress: number }>({
+    active: false,
+    progress: 100,
+  });
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
+
+  // Reset safety timeout whenever entering a scene
+  useEffect(() => {
+    setLoadingTimedOut(false);
+  }, [currentScene]);
+
+  // Safety auto-hide: never allow loading pill to hang at ~99-100% or stall indefinitely
+  useEffect(() => {
+    const rounded = Math.round(assetLoadState.progress);
+    const shouldMonitor =
+      isChunkLoading || (assetLoadState.active && rounded < 100);
+
+    if (!shouldMonitor) {
+      setLoadingTimedOut(false);
+      return;
+    }
+
+    const timeoutMs = rounded >= 99 ? 1500 : 6000;
+    const timer = window.setTimeout(() => {
+      setLoadingTimedOut(true);
+      setIsChunkLoading(false);
+    }, timeoutMs);
+
+    return () => window.clearTimeout(timer);
+  }, [isChunkLoading, assetLoadState.active, assetLoadState.progress]);
 
   // Filter artworks strictly by department for each 3D exhibition hall
   const paintingArtworks = useMemo(() => {
@@ -162,6 +201,7 @@ export function VirtualTourClient() {
         return paintingArtworks;
       case 'sculpture':
         return sculptureArtworks;
+      case 'ceramics':
       case 'mixed':
         return mixedArtworks;
       default:
@@ -208,9 +248,8 @@ export function VirtualTourClient() {
   const [focusedArtworkIndex, setFocusedArtworkIndex] = useState<number | null>(null);
   const [activeArtworkIndex, setActiveArtworkIndex] = useState(0);
 
-  // Dual Virtual Joysticks & Mobile Orientation State
+  // Virtual Movement Joystick & Mobile Orientation State
   const [joystickMove, setJoystickMove] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const joystickLookRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const [isLandscapePromptDismissed, setIsLandscapePromptDismissed] = useState(false);
@@ -250,7 +289,7 @@ export function VirtualTourClient() {
     };
   }, []);
 
-  // Joystick Input Handlers
+  // Joystick Input Handler
   const handleJoystickMove = useCallback((vector: { x: number; y: number }) => {
     setJoystickMove(vector);
     if (Math.abs(vector.y) > 0.15) {
@@ -258,15 +297,6 @@ export function VirtualTourClient() {
     } else {
       setMoveDirection(0);
     }
-  }, []);
-
-  const handleJoystickLook = useCallback((vector: { x: number; y: number }) => {
-    joystickLookRef.current = vector;
-  }, []);
-
-  const handleJoystickRotate = useCallback((deltaYaw: number, deltaPitch: number) => {
-    setTargetYaw((prev) => prev + deltaYaw);
-    setTargetPitch((prev) => Math.max(-Math.PI / 4, Math.min(Math.PI / 4, prev + deltaPitch)));
   }, []);
 
   // UI Overlays & Modals
@@ -292,7 +322,12 @@ export function VirtualTourClient() {
     }
   }, [isPseudoFullscreen]);
 
-  // Non-passive touch gesture cancellation on container to stop Safari bounce/refresh
+  // Prevent accidental 60fps React re-renders when nearest artwork hasn't changed
+  const handleUpdateActiveIndex = useCallback((idx: number) => {
+    setActiveArtworkIndex((prev) => (prev === idx ? prev : idx));
+  }, []);
+
+  // Prevent browser bounce on touchmove ONLY (never block touchstart, so mobile taps & R3F onClick work cleanly)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -312,16 +347,16 @@ export function VirtualTourClient() {
         e.preventDefault();
       }
     };
-    el.addEventListener('touchstart', preventTouchGesture, { passive: false });
     el.addEventListener('touchmove', preventTouchGesture, { passive: false });
     return () => {
-      el.removeEventListener('touchstart', preventTouchGesture);
       el.removeEventListener('touchmove', preventTouchGesture);
     };
   }, []);
 
   // Drag / Look / Multi-Touch interaction state
   const isPointerDownRef = useRef(false);
+  const isDraggingLookRef = useRef(false);
+  const pointerStartPosRef = useRef({ x: 0, y: 0 });
   const lastPointerPosRef = useRef({ x: 0, y: 0 });
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const lastPinchDistRef = useRef<number | null>(null);
@@ -336,29 +371,29 @@ export function VirtualTourClient() {
   }, []);
 
   // ─────────────────────────────────────────────────────────────
-  // Scene Transition: Non-blocking Concurrent Navigation
+  // Scene Transition: Instant Hall Switching (zero transition lock)
   // ─────────────────────────────────────────────────────────────
-  const handleNavigateToScene = useCallback((scene: SceneType) => {
+  const setActiveHall = useCallback((scene: SceneType) => {
+    const normalized: SceneType = scene === 'mixed' ? 'ceramics' : scene;
     setTargetZ(1.8);
     setTargetX(0);
     setTargetYaw(0);
     setTargetPitch(0);
     setMoveDirection(0);
     setJoystickMove({ x: 0, y: 0 });
-    joystickLookRef.current = { x: 0, y: 0 };
     setFocusedArtworkIndex(null);
     setActiveArtworkIndex(0);
     setSelectedModalArtwork(null);
-
-    // Non-blocking React 18 transition
-    startTransition(() => {
-      setCurrentScene(scene);
-    });
+    setProximityDoor(null);
+    setLoadingTimedOut(false);
+    setCurrentScene(normalized);
   }, []);
 
+  const handleNavigateToScene = setActiveHall;
+
   const handleBackToLobby = useCallback(() => {
-    handleNavigateToScene('lobby');
-  }, [handleNavigateToScene]);
+    setActiveHall('lobby');
+  }, [setActiveHall]);
 
   // ─────────────────────────────────────────────────────────────
   // Audio Playback Controls
@@ -408,12 +443,12 @@ export function VirtualTourClient() {
       setActiveArtworkIndex(index);
       setMoveDirection(0);
 
-      if (currentScene === 'painting') {
+      if (currentScene === 'painting' || currentScene === 'ceramics' || currentScene === 'mixed') {
         const artZ = -(ENTRY_BUFFER + index * SPACING_INTERVAL);
         setTargetZ(artZ);
         const isLeft = index % 2 === 0;
         setTargetYaw(isLeft ? Math.PI / 2 : -Math.PI / 2);
-        setTargetPitch(0);
+        setTargetPitch(currentScene === 'painting' ? 0 : -0.09);
       } else if (currentScene === 'sculpture') {
         const total = sculptureArtworks.length;
         if (total > 0) {
@@ -435,7 +470,7 @@ export function VirtualTourClient() {
   const handleResetFocus = useCallback(() => {
     setFocusedArtworkIndex(null);
     setMoveDirection(0);
-    if (currentScene === 'painting') {
+    if (currentScene === 'painting' || currentScene === 'ceramics' || currentScene === 'mixed') {
       setTargetYaw(0);
       setTargetPitch(0);
     } else if (currentScene === 'sculpture') {
@@ -463,7 +498,6 @@ export function VirtualTourClient() {
         }
         return;
       }
-      if (currentScene === 'lobby') return;
       if (focusedArtworkIndex !== null) return;
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') setMoveDirection(-1);
       else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') setMoveDirection(1);
@@ -499,14 +533,14 @@ export function VirtualTourClient() {
     if ((e.target as HTMLElement).tagName === 'CANVAS') {
       activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       isPointerDownRef.current = true;
+      isDraggingLookRef.current = false;
+      pointerStartPosRef.current = { x: e.clientX, y: e.clientY };
       lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
 
       if (activePointersRef.current.size === 2) {
         const points = Array.from(activePointersRef.current.values());
         lastPinchDistRef.current = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
       }
-
-      try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch (_) {}
     }
   };
 
@@ -516,6 +550,7 @@ export function VirtualTourClient() {
 
     // Multi-touch 2-Finger Pinch-to-Zoom / Dolly on touch screens
     if (activePointersRef.current.size >= 2) {
+      isDraggingLookRef.current = true;
       const points = Array.from(activePointersRef.current.values());
       const currentDist = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
       if (lastPinchDistRef.current !== null) {
@@ -532,6 +567,20 @@ export function VirtualTourClient() {
     }
 
     if (currentScene === 'painting' && focusedArtworkIndex !== null) return;
+
+    // Only treat movement as camera drag once past tap jitter threshold (12px)
+    if (!isDraggingLookRef.current) {
+      const distFromStart = Math.hypot(
+        e.clientX - pointerStartPosRef.current.x,
+        e.clientY - pointerStartPosRef.current.y
+      );
+      if (distFromStart < 12) {
+        return;
+      }
+      isDraggingLookRef.current = true;
+      lastPointerPosRef.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
 
     // Single-pointer rotation (fluid orbit/pan)
     const dx = e.clientX - lastPointerPosRef.current.x;
@@ -553,8 +602,13 @@ export function VirtualTourClient() {
     }
     if (activePointersRef.current.size === 0) {
       isPointerDownRef.current = false;
+      isDraggingLookRef.current = false;
     }
-    try { (e.target as HTMLElement).releasePointerCapture(e.pointerId); } catch (_) {}
+    try {
+      if ((e.target as HTMLElement)?.hasPointerCapture?.(e.pointerId)) {
+        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      }
+    } catch (_) {}
   };
 
   // ─────────────────────────────────────────────────────────────
@@ -667,7 +721,7 @@ export function VirtualTourClient() {
         isPseudoFullscreen
           ? 'fixed inset-0 w-screen h-[100dvh] z-[9999]'
           : 'relative w-full h-[100dvh] min-h-[100dvh]'
-      } ${isNavigating ? 'opacity-85 pointer-events-none' : 'opacity-100'}`}
+      } ${isNavigating ? 'opacity-90' : 'opacity-100'}`}
     >
       {/* Hidden Native Audio Element for Playlist */}
       <audio ref={audioRef} src={playableAudioUrl} onEnded={handleNextTrack} preload="auto" />
@@ -686,19 +740,17 @@ export function VirtualTourClient() {
         }}
       >
         <CameraAndRendererResizeSync />
-        <Suspense fallback={null}>
-          {/* Active 60fps Native Right Joystick Look / Panning Controller */}
-          <JoystickLookRigController
-            joystickLookRef={joystickLookRef}
-            onRotate={handleJoystickRotate}
-          />
-
+        <AssetProgressReporter onProgress={setAssetLoadState} />
+        <Suspense fallback={<SceneChunkFallback onSuspending={setIsChunkLoading} />}>
           {/* Grand Lobby */}
           {currentScene === 'lobby' && (
             <LobbyScene
-              onNavigate={handleNavigateToScene}
+              onNavigate={setActiveHall}
               targetYaw={targetYaw}
               targetPitch={targetPitch}
+              moveDirection={moveDirection}
+              moveVector={joystickMove}
+              onProximityDoorChange={setProximityDoor}
             />
           )}
 
@@ -716,7 +768,7 @@ export function VirtualTourClient() {
               focusedArtworkIndex={focusedArtworkIndex}
               onUpdateTargetZ={setTargetZ}
               onUpdateTargetX={setTargetX}
-              onUpdateActiveIndex={setActiveArtworkIndex}
+              onUpdateActiveIndex={handleUpdateActiveIndex}
               onFocusArtwork={handleFocusArtwork}
               onOpenModal={(item) => setSelectedModalArtwork(item)}
             />
@@ -734,14 +786,14 @@ export function VirtualTourClient() {
               targetPitch={targetPitch}
               focusedArtworkIndex={focusedArtworkIndex}
               onUpdateTargetZ={setTargetZ}
-              onUpdateActiveIndex={setActiveArtworkIndex}
+              onUpdateActiveIndex={handleUpdateActiveIndex}
               onFocusArtwork={handleFocusArtwork}
               onOpenModal={(item) => setSelectedModalArtwork(item)}
             />
           )}
 
-          {/* Mixed Hall */}
-          {currentScene === 'mixed' && (
+          {/* Ceramics Hall */}
+          {(currentScene === 'ceramics' || currentScene === 'mixed') && (
             <MixedScene
               artworks={mixedArtworks}
               locale={locale}
@@ -751,35 +803,98 @@ export function VirtualTourClient() {
               moveDirection={moveDirection}
               targetYaw={targetYaw}
               targetPitch={targetPitch}
+              focusedArtworkIndex={focusedArtworkIndex}
               onUpdateTargetZ={setTargetZ}
               onUpdateTargetX={setTargetX}
-              onUpdateActiveIndex={setActiveArtworkIndex}
+              onUpdateActiveIndex={handleUpdateActiveIndex}
+              onFocusArtwork={handleFocusArtwork}
+              onOpenModal={(item) => setSelectedModalArtwork(item)}
             />
           )}
         </Suspense>
       </Canvas>
 
-      {/* ── Non-Blocking Scene Transition Loading HUD ── */}
-      {isPending && (
-        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-black/60 backdrop-blur-md transition-opacity duration-200">
-          <div className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-[#0e0e12]/95 border border-gold/30 shadow-gold-glow animate-pulse">
-            <div className="w-10 h-10 rounded-full border-2 border-gold/20 border-t-gold animate-spin" />
-            <div className="flex flex-col items-center text-center gap-1">
-              <span className="text-sm font-bold text-parchment-pure font-serif">
-                {locale === 'ckb' ? 'پەڕینەوە بۆ هۆڵی هونەر...' : locale === 'ar' ? 'الانتقال إلى قاعة العرض...' : 'Entering Curatorial Gallery...'}
-              </span>
-              <span className="text-[11px] text-white/50">
-                {locale === 'ckb' ? 'بارکردنی شاکارەکان و فەزای سێ ڕەهەندی' : locale === 'ar' ? 'تحميل الفضاء ثلاثي الأبعاد والمقتنيات' : 'Synthesizing 3D Architectural Space'}
-              </span>
+      {/* ── Non-Blocking Scene Transition & Progressive Asset Loading HUD ── */}
+      {!loadingTimedOut &&
+        (isChunkLoading ||
+          (assetLoadState.active && Math.round(assetLoadState.progress) < 100)) && (
+          <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center">
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#0e0e12]/90 border border-gold/35 shadow-gold-glow backdrop-blur-xl min-w-[220px]">
+              <Loader2 className="w-4 h-4 text-gold animate-spin shrink-0" />
+              <div className="flex flex-col flex-1 gap-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-parchment-pure">
+                  <span className="truncate">
+                    {locale === 'ckb'
+                      ? 'بارکردنی هۆڵی سێ ڕەهەندی...'
+                      : locale === 'ar'
+                      ? 'جاري تحميل القاعة...'
+                      : 'Loading 3D Gallery...'}
+                  </span>
+                  <span className="text-gold font-mono text-[10px]">
+                    {isChunkLoading ? '...' : `${Math.round(assetLoadState.progress)}%`}
+                  </span>
+                </div>
+                <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-gold via-amber-400 to-amber-500 transition-all duration-200"
+                    style={{
+                      width: `${isChunkLoading ? 35 : Math.max(12, Math.round(assetLoadState.progress))}%`,
+                    }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ── Top Minimal HUD Controls ── */}
-      <header className="absolute top-0 inset-x-0 p-3 sm:p-5 flex items-center justify-end pointer-events-none z-20">
+      {/* ── Top Minimal HUD Controls + Compact Hall-Switcher Pills ── */}
+      <header className="absolute top-0 inset-x-0 p-2.5 sm:p-5 flex items-start sm:items-center justify-between gap-2 pointer-events-none z-30">
+        {/* Top Start: Compact Hall Switcher Pills for Reliable Instant Entry */}
+        <nav
+          aria-label="Virtual Exhibition Halls"
+          className="flex flex-wrap items-center gap-1 sm:gap-1.5 pointer-events-auto max-w-[calc(100vw-155px)] sm:max-w-none"
+        >
+          {(
+            [
+              {
+                id: 'lobby' as SceneType,
+                label: locale === 'ckb' ? 'دەروازە' : locale === 'ar' ? 'البوابة' : 'Lobby',
+              },
+              {
+                id: 'painting' as SceneType,
+                label: locale === 'ckb' ? 'شێوەکاری' : locale === 'ar' ? 'الرسم' : 'Painting',
+              },
+              {
+                id: 'sculpture' as SceneType,
+                label: locale === 'ckb' ? 'پەیکەرسازی' : locale === 'ar' ? 'النحت' : 'Sculpture',
+              },
+              {
+                id: 'ceramics' as SceneType,
+                label: locale === 'ckb' ? 'سیرامیک' : locale === 'ar' ? 'السيراميك' : 'Ceramics',
+              },
+            ] as const
+          ).map((hall) => {
+            const isActive =
+              currentScene === hall.id || (hall.id === 'ceramics' && currentScene === 'mixed');
+            return (
+              <button
+                key={hall.id}
+                type="button"
+                onClick={() => setActiveHall(hall.id)}
+                className={`px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-full border text-[10px] sm:text-xs font-bold backdrop-blur-md transition-all active:scale-95 cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-gold/25 text-gold border-gold shadow-gold-glow-sm'
+                    : 'bg-black/60 text-white/80 hover:text-gold border-white/15 hover:border-gold/50'
+                }`}
+              >
+                {hall.label}
+              </button>
+            );
+          })}
+        </nav>
+
         {/* Top Right Action Controls: Audio, Fullscreen, Back to Lobby, and Minimal Exit */}
-        <div className="flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0">
           {/* Audio toggle */}
           <button
             onClick={handleTogglePlay}
@@ -809,7 +924,7 @@ export function VirtualTourClient() {
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-gold/20 active:bg-gold/30 active:scale-95 border border-gold/40 hover:border-gold flex items-center justify-center text-gold transition-all shadow-glass-pill backdrop-blur-md cursor-pointer"
               title={locale === 'ckb' ? 'گەڕانەوە بۆ دەروازەی سەرەکی' : 'Back to Grand Lobby'}
             >
-              {isPending ? (
+              {isChunkLoading ? (
                 <Loader2 className="w-4 h-4 text-gold animate-spin" />
               ) : (
                 <DoorOpen className="w-4 h-4" />
@@ -843,7 +958,7 @@ export function VirtualTourClient() {
           onClick={() => setIsAudioPlayerExpanded(true)}
           className={`fixed ${
             isTouchDevice
-              ? 'top-20 start-3 sm:start-6'
+              ? 'top-24 start-3 sm:start-6'
               : 'bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4.25rem))] md:bottom-6 start-3 sm:start-6'
           } z-35 pointer-events-auto w-10 h-10 sm:w-11 sm:h-11 rounded-full border flex items-center justify-center shadow-[0_8px_25px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition-all active:scale-90 cursor-pointer group ${
             isPlaying
@@ -874,7 +989,7 @@ export function VirtualTourClient() {
         <div
           className={`fixed ${
             isTouchDevice
-              ? 'top-20 start-3 sm:start-6'
+              ? 'top-24 start-3 sm:start-6'
               : 'bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4.25rem))] md:bottom-6 start-3 sm:start-6'
           } z-50 pointer-events-auto max-w-[280px] sm:max-w-sm w-[calc(100vw-24px)] transition-all animate-in fade-in zoom-in-95 duration-200`}
         >
@@ -973,7 +1088,7 @@ export function VirtualTourClient() {
       {isInHall && (
         <footer className="fixed bottom-3 sm:bottom-4 inset-x-2 sm:inset-x-4 pointer-events-none z-30 flex flex-col items-center gap-2 max-w-sm sm:max-w-md mx-auto w-full">
           {/* Active / Focused Artwork Pill Card (Strictly conditional: ONLY visible when an artwork is clicked/focused) */}
-          {(isPaintingHall || currentScene === 'sculpture') && Boolean(focusedArtwork) && focusedArtwork && (
+          {(isPaintingHall || currentScene === 'sculpture' || currentScene === 'ceramics' || currentScene === 'mixed') && Boolean(focusedArtwork) && focusedArtwork && (
             <div className="pointer-events-auto px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-black/85 border border-gold/40 hover:border-gold/70 shadow-[0_10px_35px_rgba(0,0,0,0.85)] backdrop-blur-xl flex items-center gap-2.5 sm:gap-3 transition-all max-w-sm sm:max-w-md w-full justify-between animate-fade-in">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <div className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-lg overflow-hidden border border-gold/50 shrink-0 bg-black">
@@ -1108,21 +1223,68 @@ export function VirtualTourClient() {
         </footer>
       )}
 
-      {/* Lobby hint when in lobby */}
-      {!isInHall && (
-        <div className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-4 w-full max-w-sm sm:max-w-md flex justify-center">
-          <div className="flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-full bg-black/75 border border-gold/30 shadow-[0_8px_30px_rgba(0,0,0,0.85)] backdrop-blur-xl text-[10px] sm:text-[11px] text-white/70 font-mono text-center">
-            <Move className="w-3 h-3 text-gold shrink-0" />
-            <span>
-              {locale === 'ckb'
-                ? 'دەستلێدان و ڕاکێشان بۆ سەیرکردن • دوو پەنجە بۆ زووم • کلیک لە دەروازەکان بکە'
-                : locale === 'ar'
-                ? 'اسحب للنظر • إصبعان للتكبير • انقر على الأبواب للدخول'
-                : 'Swipe to Look • Pinch to Zoom • Tap Doors to Enter'}
-            </span>
+      {/* Lobby quick-enter button + guidance hint when in lobby */}
+      {!isInHall && (() => {
+        let normalizedYaw = targetYaw % (Math.PI * 2);
+        if (normalizedYaw > Math.PI) normalizedYaw -= Math.PI * 2;
+        if (normalizedYaw < -Math.PI) normalizedYaw += Math.PI * 2;
+
+        // Proximity walk-in takes precedence if within ~1.8m of a door; otherwise match camera aim.
+        const resolvedId: LobbyHallId =
+          proximityDoor ??
+          (normalizedYaw > 0.35
+            ? 'sculpture'
+            : normalizedYaw < -0.35
+            ? 'ceramics'
+            : 'painting');
+
+        const hallLabels: Record<LobbyHallId, string> = {
+          painting:
+            locale === 'ckb'
+              ? 'چوونەژوورەوە بۆ بەشی وێنەکێشان'
+              : locale === 'ar'
+              ? 'الدخول إلى قاعة الرسم'
+              : 'Enter Painting Hall',
+          sculpture:
+            locale === 'ckb'
+              ? 'چوونەژوورەوە بۆ بەشی پەیکەرسازی'
+              : locale === 'ar'
+              ? 'الدخول إلى قاعة النحت'
+              : 'Enter Sculpture Hall',
+          ceramics:
+            locale === 'ckb'
+              ? 'چوونەژوورەوە بۆ بەشی سیرامیک'
+              : locale === 'ar'
+              ? 'الدخول إلى قاعة السيراميك'
+              : 'Enter Ceramics Hall',
+        };
+
+        return (
+          <div className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 w-full max-w-sm sm:max-w-md flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveHall(resolvedId)}
+              className={`pointer-events-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-gold via-amber-400 to-amber-500 text-obsidian font-bold text-xs sm:text-sm shadow-gold-glow hover:shadow-gold-glow-lg active:scale-95 transition-all cursor-pointer ${
+                proximityDoor ? 'ring-2 ring-white/80 scale-105' : ''
+              }`}
+            >
+              <DoorOpen className="w-4 h-4 text-obsidian shrink-0" />
+              <span>{hallLabels[resolvedId]}</span>
+            </button>
+
+            <div className="flex items-center gap-2 px-4 py-1.5 sm:px-5 sm:py-2 rounded-full bg-black/75 border border-gold/30 shadow-[0_8px_30px_rgba(0,0,0,0.85)] backdrop-blur-xl text-[10px] sm:text-[11px] text-white/70 font-mono text-center">
+              <Move className="w-3 h-3 text-gold shrink-0" />
+              <span>
+                {locale === 'ckb'
+                  ? 'ڕاکێشان بۆ سەیرکردن • کلیک لە دەروازەکان بکە یان دوگمەکە دابگرە'
+                  : locale === 'ar'
+                  ? 'اسحب للنظر • انقر على الأبواب أو زر الدخول'
+                  : 'Drag to Look • Tap Doors or Quick-Enter Button'}
+              </span>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── Curatorial Artwork Inspection Modal (Painting hall) ── */}
       {selectedModalArtwork && (
@@ -1227,11 +1389,10 @@ export function VirtualTourClient() {
         onDismiss={() => setIsLandscapePromptDismissed(true)}
       />
 
-      {/* ── Modern Mobile-Game Style Dual Virtual Joysticks (Subtle & Faint) ── */}
+      {/* ── Mobile Left Movement Virtual Joystick (Look via direct 1-finger touch-drag) ── */}
       {isTouchDevice && (isLandscape || isLandscapePromptDismissed) && (
         <DualVirtualJoysticks
           onMoveChange={handleJoystickMove}
-          onLookChange={handleJoystickLook}
           locale={locale}
         />
       )}

@@ -6,53 +6,55 @@
 
 @layer base {
   :root {
-    --obsidian-base: 248 247 244;
+    --obsidian-base: 244 247 255;
     --obsidian-surface: 255 255 255;
-    --obsidian-elevated: 243 241 236;
-    --obsidian-overlay: rgba(248, 247, 244, 0.88);
-    --obsidian-glass: rgba(255, 255, 255, 0.75);
+    --obsidian-elevated: 238 242 255;
+    --obsidian-overlay: rgba(244, 247, 255, 0.82);
+    --obsidian-glass: rgba(255, 255, 255, 0.62);
 
-    --parchment-base: 24 24 28;
-    --parchment-pure: 10 10 14;
-    --parchment-subtle: 50 48 45;
-    --parchment-muted: 85 82 76;
+    --parchment-base: 30 27 75;
+    --parchment-pure: 15 23 42;
+    --parchment-subtle: 51 65 85;
+    --parchment-muted: 71 85 105;
 
-    --museum-secondary: 105 102 96;
-    --museum-caption: 130 126 120;
-    --museum-border: rgba(0, 0, 0, 0.08);
-    --museum-border-hover: rgba(0, 0, 0, 0.16);
-    --museum-divider: rgba(0, 0, 0, 0.06);
+    --museum-secondary: 100 116 139;
+    --museum-caption: 148 163 184;
+    --museum-border: rgba(255, 255, 255, 0.65);
+    --museum-border-hover: rgba(129, 140, 248, 0.45);
+    --museum-divider: rgba(99, 102, 241, 0.12);
 
-    --background: 248 247 244;
-    --foreground: 24 24 28;
+    --background: 244 247 255;
+    --foreground: 30 27 75;
   }
 
   .dark {
-    --obsidian-base: 10 10 12;
-    --obsidian-surface: 18 18 21;
-    --obsidian-elevated: 23 23 28;
-    --obsidian-overlay: rgba(10, 10, 12, 0.85);
-    --obsidian-glass: rgba(10, 10, 12, 0.65);
+    --obsidian-base: 8 11 26;
+    --obsidian-surface: 19 24 50;
+    --obsidian-elevated: 27 32 66;
+    --obsidian-overlay: rgba(8, 11, 26, 0.86);
+    --obsidian-glass: rgba(19, 24, 50, 0.58);
 
-    --parchment-base: 245 243 236;
-    --parchment-pure: 250 249 245;
-    --parchment-subtle: 235 231 220;
-    --parchment-muted: 196 194 186;
+    --parchment-base: 241 245 255;
+    --parchment-pure: 250 251 255;
+    --parchment-subtle: 224 231 255;
+    --parchment-muted: 199 210 254;
 
-    --museum-secondary: 142 141 138;
-    --museum-caption: 99 98 96;
-    --museum-border: rgba(255, 255, 255, 0.08);
-    --museum-border-hover: rgba(255, 255, 255, 0.16);
-    --museum-divider: rgba(245, 243, 236, 0.06);
+    --museum-secondary: 148 163 184;
+    --museum-caption: 100 116 139;
+    --museum-border: rgba(255, 255, 255, 0.15);
+    --museum-border-hover: rgba(167, 139, 250, 0.4);
+    --museum-divider: rgba(165, 180, 252, 0.12);
 
-    --background: 10 10 12;
-    --foreground: 245 243 236;
+    --background: 8 11 26;
+    --foreground: 241 245 255;
   }
 
   /* Prevent overscroll bounce and ensure dynamic viewport stability on iOS/Android */
   html {
     color-scheme: light;
-    background-color: #F8F7F4;
+    background-color: #F4F7FF;
+    overflow-x: hidden;
+    max-width: 100%;
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
     scroll-behavior: smooth;
@@ -60,14 +62,15 @@
 
   html.dark {
     color-scheme: dark;
-    background-color: #0A0A0C;
+    background-color: #080B1A;
   }
 
   body {
     min-height: 100dvh;
-    background-color: rgb(var(--obsidian-base));
+    background-color: transparent;
     color: rgb(var(--parchment-base));
     overflow-x: hidden;
+    max-width: 100%;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     transition: background-color 0.3s ease, color 0.3s ease;
   }
@@ -93,13 +96,18 @@
 }
 
 @layer utilities {
-  /* Radial vignette for gallery background light focus */
+  /* Radial vignette for soft pastel glassmorphism depth */
   .bg-radial-vignette {
-    background: radial-gradient(circle at 50% 50%, transparent 70%, rgba(240, 238, 232, 0.5) 100%);
+    background: radial-gradient(circle at 50% 45%, transparent 62%, rgba(199, 210, 254, 0.35) 100%);
   }
 
   .dark .bg-radial-vignette {
-    background: radial-gradient(circle at 50% 50%, transparent 60%, rgba(10, 10, 12, 0.8) 100%);
+    background: radial-gradient(circle at 50% 45%, transparent 58%, rgba(8, 11, 26, 0.45) 100%);
+  }
+
+  /* Soft iOS Frosted Glass Surface Helpers */
+  .glass-surface {
+    @apply backdrop-blur-2xl bg-white/60 dark:bg-[#131832]/55 border border-white/60 dark:border-white/15 shadow-glass-card dark:shadow-glass-dark;
   }
 
   /* PWA safe area insets */
@@ -109,6 +117,17 @@
   
   .safe-top {
     padding-top: env(safe-area-inset-top, 1rem);
+  }
+
+  /* Hide scrollbars cleanly for horizontal pill bars */
+  .no-scrollbar::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar,
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 
   /* Ultra-Snappy Navigation Transition Bar Animation */
@@ -143,5 +162,200 @@
 
   .animate-rotate-phone {
     animation: rotate-phone 2.8s ease-in-out infinite;
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     GPU-Accelerated Ambient Background Animations (60fps Mobile)
+     Only transform (translate3d / scale) and opacity are animated
+     ────────────────────────────────────────────────────────────── */
+  @keyframes silk-ribbon-drift-1 {
+    0%, 100% {
+      transform: translate3d(-4%, 0px, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(5%, -14px, 0) scale(1.03);
+    }
+  }
+
+  @keyframes silk-ribbon-drift-2 {
+    0%, 100% {
+      transform: translate3d(5%, -6px, 0) scale(1.02);
+    }
+    50% {
+      transform: translate3d(-5%, 14px, 0) scale(0.98);
+    }
+  }
+
+  @keyframes silk-ribbon-drift-3 {
+    0%, 100% {
+      transform: translate3d(-3%, 8px, 0) scale(0.99);
+    }
+    50% {
+      transform: translate3d(4%, -10px, 0) scale(1.04);
+    }
+  }
+
+  @keyframes aurora-orb-1 {
+    0%, 100% {
+      transform: translate3d(0px, 0px, 0) scale(1);
+    }
+    33% {
+      transform: translate3d(38px, -24px, 0) scale(1.08);
+    }
+    66% {
+      transform: translate3d(-22px, 26px, 0) scale(0.95);
+    }
+  }
+
+  @keyframes aurora-orb-2 {
+    0%, 100% {
+      transform: translate3d(0px, 0px, 0) scale(1);
+    }
+    33% {
+      transform: translate3d(-36px, 28px, 0) scale(0.94);
+    }
+    66% {
+      transform: translate3d(26px, -22px, 0) scale(1.07);
+    }
+  }
+
+  @keyframes aurora-orb-3 {
+    0%, 100% {
+      transform: translate3d(0px, 0px, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(32px, -28px, 0) scale(1.09);
+    }
+  }
+
+  @keyframes aurora-orb-4 {
+    0%, 100% {
+      transform: translate3d(-16px, 12px, 0) scale(0.94);
+      opacity: 0.7;
+    }
+    50% {
+      transform: translate3d(24px, -18px, 0) scale(1.08);
+      opacity: 1;
+    }
+  }
+
+  @keyframes dust-float-a {
+    0% {
+      transform: translate3d(0px, 24px, 0) scale(0.8);
+      opacity: 0;
+    }
+    18% {
+      opacity: 0.85;
+    }
+    55% {
+      transform: translate3d(18px, -95px, 0) scale(1.15);
+      opacity: 0.45;
+    }
+    82% {
+      opacity: 0.9;
+    }
+    100% {
+      transform: translate3d(-12px, -210px, 0) scale(0.75);
+      opacity: 0;
+    }
+  }
+
+  @keyframes dust-float-b {
+    0% {
+      transform: translate3d(0px, 20px, 0) scale(0.75);
+      opacity: 0;
+    }
+    22% {
+      opacity: 0.8;
+    }
+    50% {
+      transform: translate3d(-20px, -90px, 0) scale(1.2);
+      opacity: 0.5;
+    }
+    80% {
+      opacity: 0.85;
+    }
+    100% {
+      transform: translate3d(14px, -195px, 0) scale(0.7);
+      opacity: 0;
+    }
+  }
+
+  @keyframes dust-float-c {
+    0% {
+      transform: translate3d(0px, 18px, 0) scale(0.85);
+      opacity: 0;
+    }
+    25% {
+      opacity: 0.9;
+    }
+    60% {
+      transform: translate3d(12px, -105px, 0) scale(1.1);
+      opacity: 0.4;
+    }
+    85% {
+      opacity: 0.8;
+    }
+    100% {
+      transform: translate3d(-16px, -220px, 0) scale(0.8);
+      opacity: 0;
+    }
+  }
+
+  .ambient-ribbon-1 {
+    will-change: transform;
+    animation: silk-ribbon-drift-1 18s ease-in-out infinite;
+  }
+
+  .ambient-ribbon-2 {
+    will-change: transform;
+    animation: silk-ribbon-drift-2 23s ease-in-out infinite;
+  }
+
+  .ambient-ribbon-3 {
+    will-change: transform;
+    animation: silk-ribbon-drift-3 21s ease-in-out infinite;
+  }
+
+  .ambient-aurora-1 {
+    will-change: transform;
+    animation: aurora-orb-1 20s ease-in-out infinite;
+  }
+
+  .ambient-aurora-2 {
+    will-change: transform;
+    animation: aurora-orb-2 24s ease-in-out infinite;
+  }
+
+  .ambient-aurora-3 {
+    will-change: transform;
+    animation: aurora-orb-3 22s ease-in-out infinite;
+  }
+
+  .ambient-aurora-4 {
+    will-change: transform, opacity;
+    animation: aurora-orb-4 17s ease-in-out infinite;
+  }
+
+  .ambient-dust-a {
+    will-change: transform, opacity;
+    animation: dust-float-a 18s ease-in-out infinite;
+  }
+
+  .ambient-dust-b {
+    will-change: transform, opacity;
+    animation: dust-float-b 20s ease-in-out infinite;
+  }
+
+  .ambient-dust-c {
+    will-change: transform, opacity;
+    animation: dust-float-c 22s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-motion {
+      animation: none !important;
+      transform: none !important;
+    }
   }
 }

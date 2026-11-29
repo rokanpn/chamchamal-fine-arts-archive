@@ -122,11 +122,11 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
   };
 
   return (
-    <div className="flex flex-col gap-10 sm:gap-14 w-full pb-32 safe-bottom">
+    <div className="flex flex-col gap-8 sm:gap-14 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
       {/* Breadcrumb Navigation & Print Action */}
       <nav
         aria-label="Breadcrumb Navigation"
-        className="flex items-center justify-between border-b border-museum-divider pb-4 pt-2 print:hidden"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-museum-divider pb-4 pt-2 print:hidden"
       >
         <Link
           href="/students"
@@ -163,12 +163,12 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
       </nav>
 
       {/* 1. Hero Section: Editorial High-Res Avatar, Trilingual Name & Department */}
-      <section className="relative p-6 sm:p-10 rounded-3xl bg-gradient-to-b from-obsidian-surface/90 via-obsidian-surface/60 to-obsidian border border-museum-border shadow-art-card flex flex-col md:flex-row items-center md:items-start gap-8 print:border-black print:text-black">
+      <section className="relative p-4 sm:p-10 rounded-3xl bg-gradient-to-b from-obsidian-surface/90 via-obsidian-surface/60 to-obsidian border border-museum-border shadow-art-card flex flex-col md:flex-row items-center md:items-start gap-6 sm:gap-8 print:border-black print:text-black">
         {/* Specular line */}
         <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none print:hidden" />
 
         {/* High-Res Artist Portrait */}
-        <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-full overflow-hidden border-2 border-gold/50 shadow-[0_0_24px_rgba(212,175,55,0.3)] shrink-0 bg-obsidian-elevated">
+        <div className="relative w-32 h-32 sm:w-44 sm:h-44 rounded-full overflow-hidden border-2 border-gold/50 shadow-[0_0_24px_rgba(212,175,55,0.3)] shrink-0 bg-obsidian-elevated">
           <SafeImage
             src={student.avatarUrl}
             alt={name}
@@ -179,7 +179,7 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
         </div>
 
         {/* Artist Moniker & Academic Credentials */}
-        <div className="flex flex-col text-center md:text-start flex-1 gap-3">
+        <div className="flex flex-col text-center md:text-start flex-1 gap-3 min-w-0 w-full">
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
             <span className="px-3 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-gold/15 text-gold border border-gold/30">
               {dept}
@@ -189,7 +189,7 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-bold text-parchment-pure print:text-black font-serif">
+          <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold text-parchment-pure print:text-black font-serif break-words whitespace-normal">
             {name}
           </h1>
 
@@ -219,18 +219,18 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
 
           {/* 2. Contact Action Bar: Glassmorphism Pill Buttons */}
           {contactLinks.length > 0 && (
-            <div className="pt-3 mt-1 border-t border-museum-divider flex flex-wrap items-center justify-center md:justify-start gap-2.5 print:hidden">
+            <div className="pt-3 mt-1 border-t border-museum-divider flex flex-wrap items-center justify-center md:justify-start gap-2.5 print:hidden max-w-full">
               {contactLinks.map((link) => (
                 <a
                   key={link.id}
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 hover:bg-gold/15 border border-white/10 hover:border-gold/40 text-xs font-medium text-parchment hover:text-gold transition-all duration-300 shadow-glass-pill group"
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 hover:bg-gold/15 border border-white/10 hover:border-gold/40 text-xs font-medium text-parchment hover:text-gold transition-all duration-300 shadow-glass-pill group max-w-full"
                 >
                   {getContactIcon(link.platform)}
-                  <span className="font-mono text-[11px]">{link.displayLabel}</span>
-                  <ArrowUpRight className="w-3 h-3 text-museum-caption group-hover:text-gold group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                  <span className="font-mono text-[11px] truncate max-w-[180px] sm:max-w-none">{link.displayLabel}</span>
+                  <ArrowUpRight className="w-3 h-3 text-museum-caption group-hover:text-gold group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
                 </a>
               ))}
             </div>
@@ -244,7 +244,7 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.7 }}
-        className="relative p-8 sm:p-12 md:p-14 rounded-3xl backdrop-blur-2xl bg-gradient-to-br from-gold/[0.07] via-obsidian-surface/90 to-obsidian border border-gold/25 shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden group print:border-black print:text-black"
+        className="relative p-5 sm:p-10 md:p-14 rounded-3xl backdrop-blur-2xl bg-gradient-to-br from-gold/[0.07] via-obsidian-surface/90 to-obsidian border border-gold/25 shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden group print:border-black print:text-black"
       >
         {/* Specular line & ambient glow */}
         <div className="absolute inset-x-12 top-0 h-[1px] bg-gradient-to-r from-transparent via-gold/40 to-transparent pointer-events-none print:hidden" />

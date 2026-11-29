@@ -4,7 +4,7 @@ import React, { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Navbar } from './Navbar';
 import { BottomNav } from './BottomNav';
-import { AmbientLighting } from '../ui/AmbientLighting';
+import { AmbientBackground } from '../ui/AmbientBackground';
 import { ServiceWorkerRegister } from '../pwa/ServiceWorkerRegister';
 import { OfflineBanner } from '../pwa/OfflineBanner';
 import { InstallPrompt } from '../pwa/InstallPrompt';
@@ -18,62 +18,75 @@ export function AppShell({ children }: AppShellProps) {
   const { locale, t } = useLanguage();
   const pathname = usePathname();
   const isVirtualTour = pathname === '/virtual-tour' || pathname?.startsWith('/virtual-tour');
+  const isAdmin = pathname?.startsWith('/admin');
+  const hidePublicChrome = isVirtualTour || isAdmin;
 
   return (
-    <div className="relative min-h-screen bg-obsidian text-parchment flex flex-col selection:bg-gold/30 selection:text-gold-dark dark:selection:text-gold-shimmer transition-colors duration-300">
-      {/* PWA Service Worker Registration & Offline Toast */}
-      <ServiceWorkerRegister />
-      <OfflineBanner />
+    <div
+      className={`relative min-h-screen w-full max-w-full overflow-x-hidden flex flex-col selection:bg-indigo-500/20 selection:text-indigo-900 dark:selection:bg-indigo-400/30 dark:selection:text-indigo-100 transition-colors duration-300 ${
+        isAdmin
+          ? 'bg-gradient-to-br from-slate-50 via-slate-100 to-indigo-50/40 dark:from-[#080b16] dark:via-[#0d1226] dark:to-[#070a14] text-slate-900 dark:text-parchment'
+          : 'bg-transparent text-parchment'
+      }`}
+    >
+      {/* Living Theme-Aware GPU-Accelerated Ambient Background (Disabled on Virtual Tour & Admin for max speed) */}
+      {!hidePublicChrome && <AmbientBackground />}
 
-      {/* Museum Ambient Lighting & Atmosphere */}
-      <AmbientLighting />
+      {/* Main UI Shell Layer */}
+      <div className="relative z-10 flex-1 flex flex-col w-full max-w-full overflow-x-hidden">
+        {/* PWA Service Worker Registration & Offline Toast */}
+        <ServiceWorkerRegister />
+        {!hidePublicChrome && <OfflineBanner />}
 
-      {/* Floating Top Navigation (Hidden in 3D Virtual Tour which has its own immersive header) */}
-      {!isVirtualTour && <Navbar />}
+        {/* Floating Top Navigation (Hidden in 3D Virtual Tour and Admin Studio) */}
+        {!hidePublicChrome && <Navbar />}
 
-      {/* Main Exhibition Viewport Container */}
-      <main
-        className={
-          isVirtualTour
-            ? 'relative z-10 w-full h-screen overflow-hidden p-0 m-0 max-w-none'
-            : 'relative z-10 flex-1 flex flex-col pt-16 sm:pt-24 pb-16 md:pb-12 px-3 sm:px-6 md:px-8 max-w-7xl mx-auto w-full'
-        }
-      >
-        {children}
-      </main>
+        {/* Main Exhibition Viewport Container */}
+        <main
+          className={
+            isVirtualTour
+              ? 'relative z-10 w-full h-screen overflow-hidden p-0 m-0 max-w-none'
+              : isAdmin
+              ? 'relative z-10 flex-1 flex flex-col pt-4 sm:pt-6 pb-8 px-3 sm:px-6 md:px-8 max-w-7xl mx-auto w-full min-w-0'
+              : 'relative z-10 flex-1 flex flex-col pt-16 sm:pt-24 pb-24 sm:pb-12 px-3 sm:px-6 md:px-8 max-w-7xl mx-auto w-full min-w-0'
+          }
+        >
+          {children}
+        </main>
 
-      {/* Floating PWA Install Bottom Prompt (Hidden on 3D Virtual Tour) */}
-      {!isVirtualTour && <InstallPrompt />}
+        {/* Floating PWA Install Bottom Prompt (Hidden on 3D Virtual Tour & Admin) */}
+        {!hidePublicChrome && <InstallPrompt />}
 
-      {/* Refined Museum Curatorial Footer (Hidden on 3D Virtual Tour) */}
-      {!isVirtualTour && (
-        <footer className="relative z-20 border-t border-stone-200/80 dark:border-museum-divider bg-stone-100/60 dark:bg-black/40 backdrop-blur-xl mt-auto py-8 px-4 sm:px-8 print:hidden">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-600 dark:text-museum-secondary">
-            <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-start">
-              <span className="font-semibold text-stone-900 dark:text-parchment">
-                {t.instituteName}
-              </span>
-              <span className="hidden sm:inline text-stone-400 dark:text-museum-caption">•</span>
-              <span className="text-[11px] text-stone-500 dark:text-museum-caption font-serif">
-                CHAMCHAMAL FINE ARTS DIGITAL ARCHIVE &copy; {new Date().getFullYear()}
-              </span>
+        {/* Refined Museum Curatorial Footer (Hidden on 3D Virtual Tour & Admin) */}
+        {!hidePublicChrome && (
+          <footer className="relative z-20 border-t border-white/60 dark:border-white/10 bg-white/50 dark:bg-[#0D1126]/60 backdrop-blur-2xl mt-auto py-8 pb-24 md:pb-8 px-4 sm:px-8 print:hidden shadow-[0_-8px_30px_rgba(99,102,241,0.06)] dark:shadow-none">
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600 dark:text-museum-secondary">
+              <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-start">
+                <span className="font-semibold text-slate-900 dark:text-parchment">
+                  {t.instituteName}
+                </span>
+                <span className="hidden sm:inline text-indigo-300 dark:text-museum-caption">•</span>
+                <span className="text-[11px] text-slate-500 dark:text-museum-caption font-serif">
+                  CHAMCHAMAL FINE ARTS DIGITAL ARCHIVE &copy; {new Date().getFullYear()}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 text-slate-500 dark:text-museum-caption text-[11px] font-mono">
+                <span>
+                  {locale === 'ckb'
+                    ? 'پاراستنی کەلەپووری هونەری هاوچەرخ'
+                    : locale === 'ar'
+                    ? 'حفظ التراث الفني المعاصر'
+                    : 'Contemporary Art Heritage Preservation'}
+                </span>
+              </div>
             </div>
+          </footer>
+        )}
 
-            <div className="flex items-center gap-2 text-stone-500 dark:text-museum-caption text-[11px] font-mono">
-              <span>
-                {locale === 'ckb'
-                  ? 'پاراستنی کەلەپووری هونەری هاوچەرخ'
-                  : locale === 'ar'
-                  ? 'حفظ التراث الفني المعاصر'
-                  : 'Contemporary Art Heritage Preservation'}
-              </span>
-            </div>
-          </div>
-        </footer>
-      )}
-
-      {/* Floating Mobile Bottom Navigation */}
-      <BottomNav />
+        {/* Floating Mobile Bottom Navigation (Hidden in 3D Virtual Tour & Admin) */}
+        {!hidePublicChrome && <BottomNav />}
+      </div>
     </div>
   );
 }

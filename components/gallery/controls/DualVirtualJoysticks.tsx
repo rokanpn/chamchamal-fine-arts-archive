@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useCallback, useEffect } from 'react';
-import { Move, Compass } from 'lucide-react';
+import { Move } from 'lucide-react';
 
 interface JoystickProps {
   side: 'left' | 'right';
@@ -216,19 +216,17 @@ function SingleVirtualThumbstick({
 
 export interface DualVirtualJoysticksProps {
   onMoveChange: (vector: { x: number; y: number }) => void;
-  onLookChange: (vector: { x: number; y: number }) => void;
   locale?: 'ckb' | 'ar' | 'en';
 }
 
 export function DualVirtualJoysticks({
   onMoveChange,
-  onLookChange,
   locale = 'ckb',
 }: DualVirtualJoysticksProps) {
   return (
     <div
       dir="ltr"
-      className="fixed inset-x-0 bottom-4 sm:bottom-6 px-4 sm:px-8 z-40 flex items-end justify-between pointer-events-none select-none touch-none"
+      className="fixed inset-x-0 bottom-20 sm:bottom-24 px-4 sm:px-8 z-40 flex items-end justify-between pointer-events-none select-none touch-none"
       style={{
         touchAction: 'none',
         userSelect: 'none',
@@ -252,25 +250,6 @@ export function DualVirtualJoysticks({
           subLabel={locale === 'ckb' ? 'جوڵە' : locale === 'ar' ? 'تحريك' : 'WALK'}
           icon={<Move className="w-4 h-4" />}
           onChange={onMoveChange}
-        />
-      </div>
-
-      {/* ── Right Joystick: Camera Look / Panning / Rotation ── */}
-      <div
-        className="pointer-events-auto select-none touch-none"
-        style={{
-          touchAction: 'none',
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-          WebkitTouchCallout: 'none',
-        }}
-      >
-        <SingleVirtualThumbstick
-          side="right"
-          label="LOOK"
-          subLabel={locale === 'ckb' ? 'ڕوانین' : locale === 'ar' ? 'رؤية' : 'VIEW'}
-          icon={<Compass className="w-4 h-4" />}
-          onChange={onLookChange}
         />
       </div>
     </div>

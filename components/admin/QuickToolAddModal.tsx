@@ -111,55 +111,48 @@ export function QuickToolAddModal({ isOpen, onClose, onToolCreated }: QuickToolA
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-black/85 backdrop-blur-md"
-      />
-
-      {/* Modal Window */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-gradient-to-b from-[#18181f] via-obsidian-surface to-[#101014] border border-gold/40 p-6 sm:p-8 shadow-gold-glow z-10 flex flex-col gap-6"
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      dir={isRTL ? 'rtl' : 'ltr'}
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-[#121629] border border-slate-200 dark:border-white/15 shadow-2xl"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-museum-divider pb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gold/15 text-gold border border-gold/30 flex items-center justify-center">
+        {/* Sticky Header */}
+        <header className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-white/10">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 dark:bg-gold/15 text-indigo-600 dark:text-gold flex items-center justify-center shrink-0">
               <Wrench className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-parchment-pure font-serif">
-                {locale === 'ckb' ? 'زیادکردنی خێرای کەرەستەی نوێ بۆ سەرچاوەکان' : 'Quick Add Atelier Instrument'}
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+                {locale === 'ckb' ? 'زیادکردنی خێرای کەرەستەی نوێ' : 'Quick Add Atelier Instrument'}
               </h3>
-              <p className="text-[11px] text-museum-secondary">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {locale === 'ckb'
-                  ? 'کەرەستەکە دەخرێتە نێو لیستی گشتی و بۆ هەموو بەرهەمەکان دەمێنێتەوە.'
-                  : 'Permanently registered in the Institute tools archive for this and future works.'}
+                  ? 'کەرەستەکە دەخرێتە نێو لیستی گشتی ئاتلیێ.'
+                  : 'Registered in the Institute tools archive.'}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-museum-secondary hover:text-parchment transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
-        </div>
+        </header>
 
-        {/* Quick Add Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {/* Scrollable Body */}
+        <form id="quick-tool-modal-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Tool Name in Kurdish & English */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-parchment mb-1">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                 ناوی کەرەستە (کوردی) *
               </label>
               <input
@@ -168,11 +161,11 @@ export function QuickToolAddModal({ isOpen, onClose, onToolCreated }: QuickToolA
                 value={nameCkb}
                 onChange={(e) => setNameCkb(e.target.value)}
                 placeholder="نموونە: فڵچەی فیلبێرت"
-                className="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none focus:border-indigo-500 dark:focus:border-gold"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-parchment mb-1">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
                 Name (English)
               </label>
               <input
@@ -180,31 +173,31 @@ export function QuickToolAddModal({ isOpen, onClose, onToolCreated }: QuickToolA
                 value={nameEn}
                 onChange={(e) => setNameEn(e.target.value)}
                 placeholder="e.g. Filbert Brush No. 8"
-                className="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none focus:border-indigo-500 dark:focus:border-gold"
               />
             </div>
           </div>
 
           {/* Category Select */}
           <div>
-            <label className="block text-xs font-medium text-parchment mb-1.5">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
               {locale === 'ckb' ? 'بەش / پۆلێن' : 'Category & Discipline'}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { id: 'painting', label: 'Painting' },
-                { id: 'sculpture', label: 'Sculpture' },
-                { id: 'ceramics', label: 'Ceramics' },
-                { id: 'calligraphy', label: 'Calligraphy' },
+                { id: 'painting', label: locale === 'ckb' ? 'شێوەکاری' : 'Painting' },
+                { id: 'sculpture', label: locale === 'ckb' ? 'پەیکەرسازی' : 'Sculpture' },
+                { id: 'ceramics', label: locale === 'ckb' ? 'سیرامیک' : 'Ceramics' },
+                { id: 'calligraphy', label: locale === 'ckb' ? 'خۆشنووسی' : 'Calligraphy' },
               ].map((cat) => (
                 <button
                   type="button"
                   key={cat.id}
                   onClick={() => setCategory(cat.id as any)}
-                  className={`py-2 px-3 rounded-xl text-xs font-medium border text-center transition-all ${
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border text-center transition-all cursor-pointer ${
                     category === cat.id
-                      ? 'bg-gold/20 text-gold-light border-gold shadow-sm'
-                      : 'bg-black/30 border-museum-border text-museum-secondary hover:text-parchment'
+                      ? 'bg-indigo-600 dark:bg-gold/20 text-white dark:text-gold-light border-indigo-600 dark:border-gold shadow-sm'
+                      : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {cat.label}
@@ -216,6 +209,7 @@ export function QuickToolAddModal({ isOpen, onClose, onToolCreated }: QuickToolA
           {/* Tool Photo Dropzone */}
           <FileUploadDropzone
             mediaType="image"
+            compact={true}
             value={imageUrl}
             label={locale === 'ckb' ? 'وێنەی فۆتۆگرافی کەرەستە' : 'Instrument Photograph'}
             optional={false}
@@ -225,6 +219,7 @@ export function QuickToolAddModal({ isOpen, onClose, onToolCreated }: QuickToolA
           {/* Optional 3D GLB Dropzone */}
           <FileUploadDropzone
             mediaType="model3d"
+            compact={true}
             value={glbUrl}
             label={locale === 'ckb' ? 'مۆدێلی ۳D / AR (ئارەزوومەندانە)' : '3D Photogrammetry GLB (Optional)'}
             optional={true}
@@ -238,7 +233,7 @@ export function QuickToolAddModal({ isOpen, onClose, onToolCreated }: QuickToolA
 
           {/* Short Description */}
           <div>
-            <label className="block text-xs font-medium text-parchment mb-1">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
               {locale === 'ckb' ? 'پێناسەی کورت' : 'Short Atelier Description'}
             </label>
             <input
@@ -246,29 +241,30 @@ export function QuickToolAddModal({ isOpen, onClose, onToolCreated }: QuickToolA
               value={descriptionCkb}
               onChange={(e) => setDescriptionCkb(e.target.value)}
               placeholder="تایبەتمەندی بەکارهێنانی ئەم ئامرازە لە پەیمانگەدا..."
-              className="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-museum-border text-xs text-parchment outline-none focus:border-gold"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/15 text-xs text-slate-900 dark:text-white outline-none focus:border-indigo-500 dark:focus:border-gold"
             />
           </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-museum-divider">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-full text-xs text-museum-secondary hover:text-parchment bg-white/5"
-            >
-              {locale === 'ckb' ? 'داخستن' : 'Cancel'}
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{locale === 'ckb' ? 'تۆمارکردن و بەستنەوە' : 'Save & Select Tool'}</span>
-            </button>
-          </div>
         </form>
-      </motion.div>
+
+        {/* Sticky Footer */}
+        <footer className="shrink-0 border-t border-slate-200 dark:border-white/10 p-4 flex items-center justify-end gap-3 bg-slate-50 dark:bg-[#0d1122]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2.5 rounded-full text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-200/80 dark:bg-white/10 cursor-pointer"
+          >
+            {locale === 'ckb' ? 'پاشگەزبوونەوە' : 'Cancel'}
+          </button>
+          <button
+            type="submit"
+            form="quick-tool-modal-form"
+            className="px-6 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-extrabold text-xs shadow-md flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{locale === 'ckb' ? 'پاشەکەوتکردن' : 'Save Tool'}</span>
+          </button>
+        </footer>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getSupabaseServerClient, isSupabaseServerConfigured } from '@/lib/supabaseServer';
+import { dbQuery, isDatabaseConfigured } from '@/lib/db';
+import { getAdminSessionFromCookies } from '@/lib/adminAuth';
 import { Artwork } from '@/data/artworks';
 import { parseArtworkDimensions } from '@/lib/dimensions';
 import { AtelierTool } from '@/data/tools';
@@ -9,11 +10,46 @@ import { StudentArtist } from '@/data/students';
 import { FacultyMember } from '@/types/faculty';
 import { Collaborator } from '@/types/collaborators';
 
+function toJsonb(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  return JSON.stringify(value);
+}
+
+function parseJsonArray<T = any>(value: unknown, fallback: T[] = []): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? (parsed as T[]) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
+function parseJsonObject<T extends Record<string, any>>(value: unknown, fallback: T): T {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as T;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as T;
+      }
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
 /**
  * Safely parses any database field into a guaranteed non-null LocalizedString { ckb, ar, en }.
- * Prevents "TypeError: Cannot read properties of null (reading 'ckb')" when database columns are null.
  */
-function parseLocalizedString(field: any, defaultText: string = ''): { ckb: string; ar: string; en: string } {
+function parseLocalizedString(
+  field: any,
+  defaultText: string = '',
+): { ckb: string; ar: string; en: string } {
   if (!field) {
     return { ckb: defaultText, ar: defaultText, en: defaultText };
   }
@@ -27,7 +63,9 @@ function parseLocalizedString(field: any, defaultText: string = ''): { ckb: stri
           en: String(parsed.en || parsed.ckb || parsed.ar || defaultText),
         };
       }
-    } catch (_) {}
+    } catch {
+      // plain string
+    }
     return { ckb: field, ar: field, en: field };
   }
   if (typeof field === 'object' && field !== null) {
@@ -40,11 +78,6 @@ function parseLocalizedString(field: any, defaultText: string = ''): { ckb: stri
   return { ckb: defaultText, ar: defaultText, en: defaultText };
 }
 
-/**
- * Universal revalidation trigger for all archive routes.
- * Ensures the Next.js server cache and all static route caches
- * are purged immediately across the site upon any admin mutation.
- */
 function triggerArchiveRevalidation(extraPaths: string[] = []) {
   const corePaths = [
     '/admin',
@@ -72,7 +105,6 @@ function triggerArchiveRevalidation(extraPaths: string[] = []) {
     }
   }
 
-  // Also revalidate the root layout
   try {
     revalidatePath('/', 'layout');
   } catch (err) {
@@ -80,129 +112,193 @@ function triggerArchiveRevalidation(extraPaths: string[] = []) {
   }
 }
 
+async function requireAdmin(): Promise<string | null> {
+  const session = await getAdminSessionFromCookies();
+  if (!session) {
+    return 'Unauthorized: admin session required.';
+  }
+  if (!isDatabaseConfigured()) {
+    return 'DATABASE_URL is not configured.';
+  }
+  return null;
+}
+
+async function requireSuperAdmin(): Promise<string | null> {
+  const session = await getAdminSessionFromCookies();
+  if (!session) {
+    return 'Unauthorized: admin session required.';
+  }
+  if (session.role !== 'super_admin') {
+    return 'Forbidden: super_admin access required.';
+  }
+  if (!isDatabaseConfigured()) {
+    return 'DATABASE_URL is not configured.';
+  }
+  return null;
+}
+
 // ─────────────────────────────────────────────────────────────
 // ARTWORKS SERVER ACTIONS
 // ─────────────────────────────────────────────────────────────
 
-export async function saveArtworkAction(artwork: Artwork): Promise<{ success: boolean; error?: string }> {
-  try {
-    const supabase = getSupabaseServerClient();
+export async function saveArtworkAction(
+  artwork: Artwork,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
 
+  try {
     const rawW = artwork.width_cm != null ? Number(artwork.width_cm) : undefined;
     const rawH = artwork.height_cm != null ? Number(artwork.height_cm) : undefined;
-    const parsedDims = parseArtworkDimensions(artwork.dimensions, rawW, rawH, artwork.aspectRatio);
+    const parsedDims = parseArtworkDimensions(
+      artwork.dimensions,
+      rawW,
+      rawH,
+      artwork.aspectRatio,
+    );
     const finalWidthCm = rawW ?? parsedDims.widthCm;
     const finalHeightCm = rawH ?? parsedDims.heightCm;
     const finalDimensions = artwork.dimensions || `${finalWidthCm} × ${finalHeightCm} cm`;
 
-    const baselineRow = {
-      id: artwork.id,
-      title: artwork.title,
-      artist: artwork.artist,
-      year: Number(artwork.year) || new Date().getFullYear(),
-      department: artwork.department || 'painting',
-      description: artwork.description || {},
-      thumbnailUrl: artwork.imageUrl || null,
-      imageUrl: artwork.imageUrl || null,
-      modelUrl: artwork.modelUrl || null,
-      hasPedestal: artwork.hasPedestal !== false,
-      modelScale: Number(artwork.modelScale) || 1.0,
-      dimensions: finalDimensions,
-      width_cm: finalWidthCm,
-      height_cm: finalHeightCm,
-    };
-
-    const fullRow = {
-      ...baselineRow,
-      slug: artwork.slug,
-      artistId: artwork.artistId,
-      artistBio: artwork.artistBio,
-      artistGraduationYear: artwork.artistGraduationYear,
-      category: artwork.category,
-      categoryLabel: artwork.categoryLabel,
-      departmentLabel: artwork.departmentLabel,
-      medium: artwork.medium,
-      dimensions: finalDimensions,
-      width_cm: finalWidthCm,
-      height_cm: finalHeightCm,
-      aspectRatio: artwork.aspectRatio,
-      has3DModel: artwork.has3DModel,
-      modelVertices: artwork.modelVertices,
-      modelPolygons: artwork.modelPolygons,
-      featured: Boolean(artwork.featured),
-      curatorialEssay: artwork.curatorialEssay,
-      audioUrl: artwork.audioUrl,
-      audioDurationSeconds: artwork.audioDurationSeconds,
-      videoUrl: artwork.videoUrl,
-      videoTitle: artwork.videoTitle,
-      curatorialPdfUrl: artwork.curatorialPdfUrl,
-      curatorialPdfFileName: artwork.curatorialPdfFileName,
-      locationInInstitute: artwork.locationInInstitute,
-      provenancePedestal: artwork.provenancePedestal,
-      physicalPlaqueCode: artwork.physicalPlaqueCode,
-      toolSlugs: artwork.toolSlugs,
-    };
-
-    let { error } = await supabase.from('artworks').upsert(fullRow, { onConflict: 'id' });
-
-    if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
-      console.warn('[saveArtworkAction] Full schema upsert failed, retrying with baseline schema:', error.message);
-      const fallback = await supabase.from('artworks').upsert(baselineRow, { onConflict: 'id' });
-      error = fallback.error;
-    }
-
-    if (error) {
-      console.error('[saveArtworkAction] Supabase error:', error);
-      triggerArchiveRevalidation([`/artworks/${artwork.slug}`]);
-      return { success: false, error: error.message };
-    }
+    await dbQuery(
+      `INSERT INTO artworks (
+        id, slug, title, artist, "artistId", "artistBio", "artistGraduationYear",
+        category, "categoryLabel", department, "departmentLabel", medium, year,
+        dimensions, width_cm, height_cm, "aspectRatio", "thumbnailUrl", "imageUrl",
+        "has3DModel", "hasPedestal", "modelScale", "modelUrl", "modelVertices", "modelPolygons",
+        featured, description, "curatorialEssay", "audioUrl", "audioDurationSeconds",
+        "videoUrl", "videoTitle", "curatorialPdfUrl", "curatorialPdfFileName",
+        "locationInInstitute", "provenancePedestal", "physicalPlaqueCode", "toolSlugs"
+      ) VALUES (
+        $1, $2, $3::jsonb, $4::jsonb, $5, $6::jsonb, $7,
+        $8, $9::jsonb, $10, $11::jsonb, $12::jsonb, $13,
+        $14, $15, $16, $17, $18, $19,
+        $20, $21, $22, $23, $24, $25,
+        $26, $27::jsonb, $28::jsonb, $29, $30,
+        $31, $32::jsonb, $33, $34,
+        $35::jsonb, $36, $37, $38::jsonb
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        slug = EXCLUDED.slug,
+        title = EXCLUDED.title,
+        artist = EXCLUDED.artist,
+        "artistId" = EXCLUDED."artistId",
+        "artistBio" = EXCLUDED."artistBio",
+        "artistGraduationYear" = EXCLUDED."artistGraduationYear",
+        category = EXCLUDED.category,
+        "categoryLabel" = EXCLUDED."categoryLabel",
+        department = EXCLUDED.department,
+        "departmentLabel" = EXCLUDED."departmentLabel",
+        medium = EXCLUDED.medium,
+        year = EXCLUDED.year,
+        dimensions = EXCLUDED.dimensions,
+        width_cm = EXCLUDED.width_cm,
+        height_cm = EXCLUDED.height_cm,
+        "aspectRatio" = EXCLUDED."aspectRatio",
+        "thumbnailUrl" = EXCLUDED."thumbnailUrl",
+        "imageUrl" = EXCLUDED."imageUrl",
+        "has3DModel" = EXCLUDED."has3DModel",
+        "hasPedestal" = EXCLUDED."hasPedestal",
+        "modelScale" = EXCLUDED."modelScale",
+        "modelUrl" = EXCLUDED."modelUrl",
+        "modelVertices" = EXCLUDED."modelVertices",
+        "modelPolygons" = EXCLUDED."modelPolygons",
+        featured = EXCLUDED.featured,
+        description = EXCLUDED.description,
+        "curatorialEssay" = EXCLUDED."curatorialEssay",
+        "audioUrl" = EXCLUDED."audioUrl",
+        "audioDurationSeconds" = EXCLUDED."audioDurationSeconds",
+        "videoUrl" = EXCLUDED."videoUrl",
+        "videoTitle" = EXCLUDED."videoTitle",
+        "curatorialPdfUrl" = EXCLUDED."curatorialPdfUrl",
+        "curatorialPdfFileName" = EXCLUDED."curatorialPdfFileName",
+        "locationInInstitute" = EXCLUDED."locationInInstitute",
+        "provenancePedestal" = EXCLUDED."provenancePedestal",
+        "physicalPlaqueCode" = EXCLUDED."physicalPlaqueCode",
+        "toolSlugs" = EXCLUDED."toolSlugs"`,
+      [
+        artwork.id,
+        artwork.slug || artwork.id,
+        toJsonb(artwork.title),
+        toJsonb(artwork.artist),
+        artwork.artistId || null,
+        toJsonb(artwork.artistBio),
+        artwork.artistGraduationYear ?? null,
+        artwork.category || artwork.department || 'painting',
+        toJsonb(artwork.categoryLabel),
+        artwork.department || 'painting',
+        toJsonb(artwork.departmentLabel),
+        toJsonb(artwork.medium),
+        Number(artwork.year) || new Date().getFullYear(),
+        finalDimensions,
+        finalWidthCm,
+        finalHeightCm,
+        artwork.aspectRatio || 'portrait',
+        artwork.thumbnailUrl || artwork.imageUrl || null,
+        artwork.imageUrl || null,
+        Boolean(artwork.has3DModel || artwork.modelUrl),
+        artwork.hasPedestal !== false,
+        Number(artwork.modelScale) || 1.0,
+        artwork.modelUrl || null,
+        artwork.modelVertices || null,
+        artwork.modelPolygons || null,
+        Boolean(artwork.featured),
+        toJsonb(artwork.description || {}),
+        toJsonb(artwork.curatorialEssay),
+        artwork.audioUrl || null,
+        artwork.audioDurationSeconds ?? null,
+        artwork.videoUrl || null,
+        toJsonb(artwork.videoTitle),
+        artwork.curatorialPdfUrl || null,
+        artwork.curatorialPdfFileName || null,
+        toJsonb(artwork.locationInInstitute),
+        artwork.provenancePedestal || null,
+        artwork.physicalPlaqueCode || null,
+        toJsonb(artwork.toolSlugs || []),
+      ],
+    );
 
     triggerArchiveRevalidation([`/artworks/${artwork.slug}`]);
     return { success: true };
   } catch (err: any) {
     console.error('[saveArtworkAction] Exception:', err);
-    triggerArchiveRevalidation();
-    return { success: false, error: err?.message || 'Server action exception' };
+    return { success: false, error: err?.message || 'Failed to save artwork.' };
   }
 }
 
-export async function deleteArtworkAction(id: string, slug?: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteArtworkAction(
+  id: string,
+  slug?: string,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-    const { error } = await supabase.from('artworks').delete().or(`id.eq.${id},slug.eq.${id}`);
-
-    if (error) {
-      console.error('[deleteArtworkAction] Supabase error:', error);
-      triggerArchiveRevalidation();
-      return { success: false, error: error.message };
-    }
-
+    await dbQuery('DELETE FROM artworks WHERE id = $1 OR slug = $1', [id]);
     const extra = slug ? [`/artworks/${slug}`] : [];
     triggerArchiveRevalidation(extra);
     return { success: true };
   } catch (err: any) {
     console.error('[deleteArtworkAction] Exception:', err);
-    triggerArchiveRevalidation();
-    return { success: false, error: err?.message || 'Server action exception' };
+    return { success: false, error: err?.message || 'Failed to delete artwork.' };
   }
 }
 
-export async function toggle3DStatusAction(id: string, has3DModel: boolean): Promise<{ success: boolean; error?: string }> {
+export async function toggle3DStatusAction(
+  id: string,
+  has3DModel: boolean,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-    const { error } = await supabase
-      .from('artworks')
-      .update({ has3DModel, has_3d_model: has3DModel })
-      .eq('id', id);
-
-    if (error) {
-      console.warn('[toggle3DStatusAction] Warning:', error.message);
-    }
-
+    await dbQuery('UPDATE artworks SET "has3DModel" = $1 WHERE id = $2', [
+      has3DModel,
+      id,
+    ]);
     triggerArchiveRevalidation();
     return { success: true };
   } catch (err: any) {
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
@@ -211,66 +307,89 @@ export async function toggle3DStatusAction(id: string, has3DModel: boolean): Pro
 // TOOLS SERVER ACTIONS
 // ─────────────────────────────────────────────────────────────
 
-export async function saveToolAction(tool: AtelierTool): Promise<{ success: boolean; error?: string }> {
+export async function saveToolAction(
+  tool: AtelierTool,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-
-    const row = {
-      id: tool.id,
-      slug: tool.slug,
-      name: tool.name,
-      category: tool.category,
-      categoryLabel: tool.categoryLabel,
-      imageUrl: tool.imageUrl,
-      galleryImages: tool.galleryImages,
-      description: tool.description,
-      historicalSignificance: tool.historicalSignificance,
-      bestPractices: tool.bestPractices,
-      materials: tool.materials,
-      origin: tool.origin,
-      usageInstructions: tool.usageInstructions,
-      videoUrl: tool.videoUrl,
-      videoTitle: tool.videoTitle,
-      proTips: tool.proTips,
-      usedInArtworkSlugs: tool.usedInArtworkSlugs,
-      glbUrl: tool.glbUrl,
-      audioDuration: tool.audioDuration,
-    };
-
-    const { error } = await supabase.from('tools').upsert(row, { onConflict: 'id' });
-
-    if (error) {
-      console.error('[saveToolAction] Supabase error:', error);
-      triggerArchiveRevalidation([`/tools/${tool.slug}`]);
-      return { success: false, error: error.message };
-    }
+    await dbQuery(
+      `INSERT INTO tools (
+        id, slug, name, category, "categoryLabel", "imageUrl", "galleryImages",
+        description, "historicalSignificance", "bestPractices", materials, origin,
+        "usageInstructions", "videoUrl", "videoTitle", "proTips",
+        "usedInArtworkSlugs", "glbUrl", "audioDuration"
+      ) VALUES (
+        $1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb,
+        $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12::jsonb,
+        $13::jsonb, $14, $15::jsonb, $16::jsonb,
+        $17::jsonb, $18, $19
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        slug = EXCLUDED.slug,
+        name = EXCLUDED.name,
+        category = EXCLUDED.category,
+        "categoryLabel" = EXCLUDED."categoryLabel",
+        "imageUrl" = EXCLUDED."imageUrl",
+        "galleryImages" = EXCLUDED."galleryImages",
+        description = EXCLUDED.description,
+        "historicalSignificance" = EXCLUDED."historicalSignificance",
+        "bestPractices" = EXCLUDED."bestPractices",
+        materials = EXCLUDED.materials,
+        origin = EXCLUDED.origin,
+        "usageInstructions" = EXCLUDED."usageInstructions",
+        "videoUrl" = EXCLUDED."videoUrl",
+        "videoTitle" = EXCLUDED."videoTitle",
+        "proTips" = EXCLUDED."proTips",
+        "usedInArtworkSlugs" = EXCLUDED."usedInArtworkSlugs",
+        "glbUrl" = EXCLUDED."glbUrl",
+        "audioDuration" = EXCLUDED."audioDuration"`,
+      [
+        tool.id,
+        tool.slug || tool.id,
+        toJsonb(tool.name),
+        tool.category || 'painting',
+        toJsonb(tool.categoryLabel),
+        tool.imageUrl || null,
+        toJsonb(tool.galleryImages || []),
+        toJsonb(tool.description),
+        toJsonb(tool.historicalSignificance),
+        toJsonb(tool.bestPractices),
+        toJsonb(tool.materials),
+        toJsonb(tool.origin),
+        toJsonb(tool.usageInstructions),
+        tool.videoUrl || null,
+        toJsonb(tool.videoTitle),
+        toJsonb(tool.proTips || { ckb: [], ar: [], en: [] }),
+        toJsonb(tool.usedInArtworkSlugs || []),
+        tool.glbUrl || null,
+        tool.audioDuration || null,
+      ],
+    );
 
     triggerArchiveRevalidation([`/tools/${tool.slug}`]);
     return { success: true };
   } catch (err: any) {
     console.error('[saveToolAction] Exception:', err);
-    triggerArchiveRevalidation();
-    return { success: false, error: err?.message || 'Server action exception' };
+    return { success: false, error: err?.message || 'Failed to save tool.' };
   }
 }
 
-export async function deleteToolAction(id: string, slug?: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteToolAction(
+  id: string,
+  slug?: string,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-    const { error } = await supabase.from('tools').delete().or(`id.eq.${id},slug.eq.${id}`);
-
-    if (error) {
-      console.error('[deleteToolAction] Supabase error:', error);
-      triggerArchiveRevalidation();
-      return { success: false, error: error.message };
-    }
-
+    await dbQuery('DELETE FROM tools WHERE id = $1 OR slug = $1', [id]);
     const extra = slug ? [`/tools/${slug}`] : [];
     triggerArchiveRevalidation(extra);
     return { success: true };
   } catch (err: any) {
     console.error('[deleteToolAction] Exception:', err);
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
@@ -279,61 +398,77 @@ export async function deleteToolAction(id: string, slug?: string): Promise<{ suc
 // STUDENTS & ALUMNI SERVER ACTIONS
 // ─────────────────────────────────────────────────────────────
 
-export async function saveStudentAction(student: StudentArtist): Promise<{ success: boolean; error?: string }> {
+export async function saveStudentAction(
+  student: StudentArtist,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-
-    const row = {
-      id: student.id,
-      slug: student.slug,
-      fullName: student.fullName,
-      department: student.department,
-      graduationYear: student.graduationYear,
-      avatarUrl: student.avatarUrl,
-      bio: student.bio,
-      statement: student.statement,
-      studioLocation: student.studioLocation,
-      awards: student.awards,
-      contactLinks: student.contactLinks,
-      cohort: student.cohort,
-      artworkSlugs: student.artworkSlugs,
-      email: student.email,
-      disciplines: student.disciplines,
-    };
-
-    const { error } = await supabase.from('students').upsert(row, { onConflict: 'id' });
-
-    if (error) {
-      console.error('[saveStudentAction] Supabase error:', error);
-      triggerArchiveRevalidation([`/students/${student.id}`]);
-      return { success: false, error: error.message };
-    }
+    await dbQuery(
+      `INSERT INTO students (
+        id, slug, "fullName", department, "graduationYear", "avatarUrl",
+        bio, statement, "studioLocation", awards, "contactLinks",
+        cohort, "artworkSlugs", email, disciplines
+      ) VALUES (
+        $1, $2, $3::jsonb, $4::jsonb, $5, $6,
+        $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb,
+        $12::jsonb, $13::jsonb, $14, $15::jsonb
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        slug = EXCLUDED.slug,
+        "fullName" = EXCLUDED."fullName",
+        department = EXCLUDED.department,
+        "graduationYear" = EXCLUDED."graduationYear",
+        "avatarUrl" = EXCLUDED."avatarUrl",
+        bio = EXCLUDED.bio,
+        statement = EXCLUDED.statement,
+        "studioLocation" = EXCLUDED."studioLocation",
+        awards = EXCLUDED.awards,
+        "contactLinks" = EXCLUDED."contactLinks",
+        cohort = EXCLUDED.cohort,
+        "artworkSlugs" = EXCLUDED."artworkSlugs",
+        email = EXCLUDED.email,
+        disciplines = EXCLUDED.disciplines`,
+      [
+        student.id,
+        student.slug || student.id,
+        toJsonb(student.fullName),
+        toJsonb(student.department),
+        Number(student.graduationYear) || 2026,
+        student.avatarUrl || null,
+        toJsonb(student.bio),
+        toJsonb(student.statement),
+        toJsonb(student.studioLocation),
+        toJsonb(student.awards || []),
+        toJsonb(student.contactLinks || []),
+        toJsonb(student.cohort),
+        toJsonb(student.artworkSlugs || []),
+        student.email || null,
+        toJsonb(student.disciplines || []),
+      ],
+    );
 
     triggerArchiveRevalidation([`/students/${student.id}`]);
     return { success: true };
   } catch (err: any) {
     console.error('[saveStudentAction] Exception:', err);
-    triggerArchiveRevalidation();
-    return { success: false, error: err?.message || 'Server action exception' };
+    return { success: false, error: err?.message || 'Failed to save student.' };
   }
 }
 
-export async function deleteStudentAction(id: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteStudentAction(
+  id: string,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-    const { error } = await supabase.from('students').delete().or(`id.eq.${id},slug.eq.${id}`);
-
-    if (error) {
-      console.error('[deleteStudentAction] Supabase error:', error);
-      triggerArchiveRevalidation();
-      return { success: false, error: error.message };
-    }
-
+    await dbQuery('DELETE FROM students WHERE id = $1 OR slug = $1', [id]);
     triggerArchiveRevalidation([`/students/${id}`]);
     return { success: true };
   } catch (err: any) {
     console.error('[deleteStudentAction] Exception:', err);
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
@@ -342,57 +477,67 @@ export async function deleteStudentAction(id: string): Promise<{ success: boolea
 // FACULTY & ADMINISTRATION SERVER ACTIONS
 // ─────────────────────────────────────────────────────────────
 
-export async function saveFacultyAction(member: FacultyMember): Promise<{ success: boolean; error?: string }> {
+export async function saveFacultyAction(
+  member: FacultyMember,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-
-    const row = {
-      id: member.id,
-      slug: member.slug,
-      name: member.name,
-      role: member.role,
-      department: member.department,
-      avatarUrl: member.avatarUrl,
-      bio: member.bio,
-      officeLocation: member.officeLocation,
-      academicDegrees: member.academicDegrees,
-      contactEmail: member.contactEmail,
-      order: member.order,
-    };
-
-    const { error } = await supabase.from('faculty').upsert(row, { onConflict: 'id' });
-
-    if (error) {
-      console.error('[saveFacultyAction] Supabase error:', error);
-      triggerArchiveRevalidation();
-      return { success: false, error: error.message };
-    }
+    await dbQuery(
+      `INSERT INTO faculty (
+        id, slug, name, role, department, "avatarUrl", bio,
+        "officeLocation", "academicDegrees", "contactEmail", "order"
+      ) VALUES (
+        $1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7::jsonb,
+        $8::jsonb, $9::jsonb, $10, $11
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        slug = EXCLUDED.slug,
+        name = EXCLUDED.name,
+        role = EXCLUDED.role,
+        department = EXCLUDED.department,
+        "avatarUrl" = EXCLUDED."avatarUrl",
+        bio = EXCLUDED.bio,
+        "officeLocation" = EXCLUDED."officeLocation",
+        "academicDegrees" = EXCLUDED."academicDegrees",
+        "contactEmail" = EXCLUDED."contactEmail",
+        "order" = EXCLUDED."order"`,
+      [
+        member.id,
+        member.slug || member.id,
+        toJsonb(member.name),
+        toJsonb(member.role),
+        toJsonb(member.department),
+        member.avatarUrl || null,
+        toJsonb(member.bio),
+        toJsonb(member.officeLocation),
+        toJsonb(member.academicDegrees || []),
+        member.contactEmail || null,
+        Number(member.order) || 0,
+      ],
+    );
 
     triggerArchiveRevalidation();
     return { success: true };
   } catch (err: any) {
     console.error('[saveFacultyAction] Exception:', err);
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
 
-export async function deleteFacultyAction(id: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteFacultyAction(
+  id: string,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-    const { error } = await supabase.from('faculty').delete().or(`id.eq.${id},slug.eq.${id}`);
-
-    if (error) {
-      console.error('[deleteFacultyAction] Supabase error:', error);
-      triggerArchiveRevalidation();
-      return { success: false, error: error.message };
-    }
-
+    await dbQuery('DELETE FROM faculty WHERE id = $1 OR slug = $1', [id]);
     triggerArchiveRevalidation();
     return { success: true };
   } catch (err: any) {
     console.error('[deleteFacultyAction] Exception:', err);
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
@@ -401,59 +546,73 @@ export async function deleteFacultyAction(id: string): Promise<{ success: boolea
 // COLLABORATORS & VISITING ARTISTS SERVER ACTIONS
 // ─────────────────────────────────────────────────────────────
 
-export async function saveCollaboratorAction(collaborator: Collaborator): Promise<{ success: boolean; error?: string }> {
+export async function saveCollaboratorAction(
+  collaborator: Collaborator,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-
-    const row = {
-      id: collaborator.id,
-      slug: collaborator.slug,
-      name: collaborator.name,
-      artistTitle: collaborator.artistTitle,
-      country: collaborator.country,
-      avatarUrl: collaborator.avatarUrl,
-      bio: collaborator.bio,
-      curatorialSummary: collaborator.curatorialSummary,
-      collaborationYear: collaborator.collaborationYear,
-      collaborationType: collaborator.collaborationType,
-      collaborationTypeLabel: collaborator.collaborationTypeLabel,
-      galleryPhotos: collaborator.galleryPhotos,
-      featured: collaborator.featured,
-    };
-
-    const { error } = await supabase.from('collaborators').upsert(row, { onConflict: 'id' });
-
-    if (error) {
-      console.error('[saveCollaboratorAction] Supabase error:', error);
-      triggerArchiveRevalidation();
-      return { success: false, error: error.message };
-    }
+    await dbQuery(
+      `INSERT INTO collaborators (
+        id, slug, name, "artistTitle", country, "avatarUrl", bio,
+        "curatorialSummary", "collaborationYear", "collaborationType",
+        "collaborationTypeLabel", "galleryPhotos", featured
+      ) VALUES (
+        $1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7::jsonb,
+        $8::jsonb, $9, $10,
+        $11::jsonb, $12::jsonb, $13
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        slug = EXCLUDED.slug,
+        name = EXCLUDED.name,
+        "artistTitle" = EXCLUDED."artistTitle",
+        country = EXCLUDED.country,
+        "avatarUrl" = EXCLUDED."avatarUrl",
+        bio = EXCLUDED.bio,
+        "curatorialSummary" = EXCLUDED."curatorialSummary",
+        "collaborationYear" = EXCLUDED."collaborationYear",
+        "collaborationType" = EXCLUDED."collaborationType",
+        "collaborationTypeLabel" = EXCLUDED."collaborationTypeLabel",
+        "galleryPhotos" = EXCLUDED."galleryPhotos",
+        featured = EXCLUDED.featured`,
+      [
+        collaborator.id,
+        collaborator.slug || collaborator.id,
+        toJsonb(collaborator.name),
+        toJsonb(collaborator.artistTitle),
+        toJsonb(collaborator.country),
+        collaborator.avatarUrl || null,
+        toJsonb(collaborator.bio),
+        toJsonb(collaborator.curatorialSummary),
+        Number(collaborator.collaborationYear) || 2026,
+        collaborator.collaborationType || 'workshop',
+        toJsonb(collaborator.collaborationTypeLabel),
+        toJsonb(collaborator.galleryPhotos || []),
+        Boolean(collaborator.featured),
+      ],
+    );
 
     triggerArchiveRevalidation();
     return { success: true };
   } catch (err: any) {
     console.error('[saveCollaboratorAction] Exception:', err);
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
 
-export async function deleteCollaboratorAction(id: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteCollaboratorAction(
+  id: string,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireAdmin();
+  if (authErr) return { success: false, error: authErr };
+
   try {
-    const supabase = getSupabaseServerClient();
-    const { error } = await supabase.from('collaborators').delete().or(`id.eq.${id},slug.eq.${id}`);
-
-    if (error) {
-      console.error('[deleteCollaboratorAction] Supabase error:', error);
-      triggerArchiveRevalidation();
-      return { success: false, error: error.message };
-    }
-
+    await dbQuery('DELETE FROM collaborators WHERE id = $1 OR slug = $1', [id]);
     triggerArchiveRevalidation();
     return { success: true };
   } catch (err: any) {
     console.error('[deleteCollaboratorAction] Exception:', err);
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
@@ -462,46 +621,44 @@ export async function deleteCollaboratorAction(id: string): Promise<{ success: b
 // CONFIGURATION & SETTINGS SERVER ACTIONS
 // ─────────────────────────────────────────────────────────────
 
-export async function saveDepartmentConfigAction(config: Record<string, any>): Promise<{ success: boolean; error?: string }> {
-  try {
-    const supabase = getSupabaseServerClient();
-    const row = {
-      id: 'departments_config',
-      value: config,
-      updated_at: new Date().toISOString(),
-    };
+export async function saveDepartmentConfigAction(
+  config: Record<string, any>,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireSuperAdmin();
+  if (authErr) return { success: false, error: authErr };
 
-    const { error } = await supabase.from('archive_settings').upsert(row, { onConflict: 'id' });
-    if (error) {
-      console.warn('[saveDepartmentConfigAction] Settings upsert warning:', error.message);
-    }
+  try {
+    await dbQuery(
+      `INSERT INTO archive_settings (id, value, updated_at)
+       VALUES ('departments_config', $1::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [toJsonb(config)],
+    );
 
     triggerArchiveRevalidation();
     return { success: true };
   } catch (err: any) {
-    triggerArchiveRevalidation();
     return { success: false, error: err?.message };
   }
 }
 
-export async function saveGallerySettingsAction(settings: Record<string, any>): Promise<{ success: boolean; error?: string }> {
-  try {
-    const supabase = getSupabaseServerClient();
-    const row = {
-      id: 'gallery_settings',
-      value: settings,
-      updated_at: new Date().toISOString(),
-    };
+export async function saveGallerySettingsAction(
+  settings: Record<string, any>,
+): Promise<{ success: boolean; error?: string }> {
+  const authErr = await requireSuperAdmin();
+  if (authErr) return { success: false, error: authErr };
 
-    const { error } = await supabase.from('archive_settings').upsert(row, { onConflict: 'id' });
-    if (error) {
-      console.warn('[saveGallerySettingsAction] Settings upsert warning:', error.message);
-    }
+  try {
+    await dbQuery(
+      `INSERT INTO archive_settings (id, value, updated_at)
+       VALUES ('gallery_settings', $1::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [toJsonb(settings)],
+    );
 
     triggerArchiveRevalidation(['/virtual-tour']);
     return { success: true };
   } catch (err: any) {
-    triggerArchiveRevalidation(['/virtual-tour']);
     return { success: false, error: err?.message };
   }
 }
@@ -531,86 +688,116 @@ export async function fetchLiveArchiveDataAction(): Promise<LiveArchiveData> {
     gallerySettings: null,
   };
 
-  if (!isSupabaseServerConfigured()) {
+  if (!isDatabaseConfigured()) {
     return result;
   }
 
   try {
-    const supabase = getSupabaseServerClient();
+    const [artData, toolData, stuData, facData, colData, settingsData] =
+      await Promise.all([
+        dbQuery<any>('SELECT * FROM artworks ORDER BY created_at DESC').catch(() => []),
+        dbQuery<any>('SELECT * FROM tools ORDER BY created_at DESC').catch(() => []),
+        dbQuery<any>('SELECT * FROM students ORDER BY created_at DESC').catch(() => []),
+        dbQuery<any>('SELECT * FROM faculty ORDER BY "order" ASC').catch(() => []),
+        dbQuery<any>('SELECT * FROM collaborators ORDER BY created_at DESC').catch(() => []),
+        dbQuery<any>('SELECT * FROM archive_settings').catch(() => []),
+      ]);
 
-    // 1. Fetch Artworks
-    const { data: artData, error: artErr } = await supabase
-      .from('artworks')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!artErr && Array.isArray(artData) && artData.length > 0) {
+    if (artData.length > 0) {
       result.artworks = artData.map((row: any) => {
         const rawW = row.width_cm != null ? Number(row.width_cm) : undefined;
         const rawH = row.height_cm != null ? Number(row.height_cm) : undefined;
-        const parsedDims = parseArtworkDimensions(row.dimensions, rawW, rawH, row.aspectRatio);
+        const parsedDims = parseArtworkDimensions(
+          row.dimensions,
+          rawW,
+          rawH,
+          row.aspectRatio,
+        );
         const finalWidthCm = rawW ?? parsedDims.widthCm;
         const finalHeightCm = rawH ?? parsedDims.heightCm;
+
+        const rawDept = row.department || row.category;
+        const normalizedDept =
+          rawDept === 'sculpture' || rawDept === 'ceramics' ? rawDept : 'painting';
 
         return {
           id: String(row.id),
           slug: row.slug || String(row.id),
           title: parseLocalizedString(row.title, 'Archival Artwork'),
           artist: parseLocalizedString(row.artist, 'Institute Artist'),
-          artistId: row.artistId || row.artist_id || 'faculty-collection',
-          artistBio: parseLocalizedString(row.artistBio || row.artist_bio, 'Alumnus of Chamchamal Fine Arts Institute'),
-          artistGraduationYear: Number(row.artistGraduationYear || row.artist_graduation_year) || 2022,
-          category: row.category || 'painting',
-          categoryLabel: parseLocalizedString(row.categoryLabel, 'Painting'),
-          department: row.department || 'painting',
+          artistId: row.artistId || 'faculty-collection',
+          artistBio: parseLocalizedString(
+            row.artistBio,
+            'Alumnus of Chamchamal Fine Arts Institute',
+          ),
+          artistGraduationYear: Number(row.artistGraduationYear) || 2022,
+          category: row.category || normalizedDept,
+          categoryLabel: parseLocalizedString(
+            row.categoryLabel,
+            normalizedDept === 'sculpture'
+              ? 'Sculpture'
+              : normalizedDept === 'ceramics'
+              ? 'Ceramics'
+              : 'Painting',
+          ),
+          department: normalizedDept,
           departmentLabel: parseLocalizedString(row.departmentLabel, 'Fine Arts'),
           medium: parseLocalizedString(row.medium, 'Mixed Atelier Media'),
           year: Number(row.year) || 2026,
           dimensions: row.dimensions || `${finalWidthCm} × ${finalHeightCm} cm`,
           width_cm: finalWidthCm,
           height_cm: finalHeightCm,
-          imageUrl: row.imageUrl || row.image_url || row.thumbnailUrl || row.thumbnail_url || 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
-          thumbnailUrl: row.thumbnailUrl || row.thumbnail_url || row.imageUrl || 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
+          imageUrl:
+            row.imageUrl ||
+            row.thumbnailUrl ||
+            'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
+          thumbnailUrl:
+            row.thumbnailUrl ||
+            row.imageUrl ||
+            'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
           aspectRatio: row.aspectRatio || 'portrait',
-          has3DModel: Boolean(row.has3DModel || row.has_3d_model || row.modelUrl || row.model_url),
-          hasPedestal: row.hasPedestal !== false && row.has_pedestal !== false,
-          modelScale: Number(row.modelScale || row.model_scale) || 1.0,
-          modelUrl: row.modelUrl || row.model_url || undefined,
+          has3DModel: Boolean(row.has3DModel || row.modelUrl),
+          hasPedestal: row.hasPedestal !== false,
+          modelScale: Number(row.modelScale) || 1.0,
+          modelUrl: row.modelUrl || undefined,
           modelVertices: row.modelVertices || undefined,
           modelPolygons: row.modelPolygons || undefined,
           featured: Boolean(row.featured),
           description: parseLocalizedString(row.description, ''),
-          curatorialEssay: row.curatorialEssay ? parseLocalizedString(row.curatorialEssay, '') : undefined,
+          curatorialEssay: row.curatorialEssay
+            ? parseLocalizedString(row.curatorialEssay, '')
+            : undefined,
           audioUrl: row.audioUrl || undefined,
           audioDurationSeconds: Number(row.audioDurationSeconds) || undefined,
           videoUrl: row.videoUrl || undefined,
-          videoTitle: row.videoTitle ? parseLocalizedString(row.videoTitle, '') : undefined,
+          videoTitle: row.videoTitle
+            ? parseLocalizedString(row.videoTitle, '')
+            : undefined,
           curatorialPdfUrl: row.curatorialPdfUrl || undefined,
           curatorialPdfFileName: row.curatorialPdfFileName || undefined,
-          locationInInstitute: parseLocalizedString(row.locationInInstitute, 'Main Gallery Hall'),
+          locationInInstitute: parseLocalizedString(
+            row.locationInInstitute,
+            'Main Gallery Hall',
+          ),
           provenancePedestal: row.provenancePedestal || 'GALLERY-PEDESTAL-1',
           physicalPlaqueCode: row.physicalPlaqueCode || `CFA-${row.year || 2026}-01`,
           atelierTools: [],
-          toolSlugs: Array.isArray(row.toolSlugs) ? row.toolSlugs : [],
+          toolSlugs: parseJsonArray<string>(row.toolSlugs, []),
         };
       });
     }
 
-    // 2. Fetch Tools
-    const { data: toolData, error: toolErr } = await supabase
-      .from('tools')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!toolErr && Array.isArray(toolData) && toolData.length > 0) {
+    if (toolData.length > 0) {
       result.tools = toolData.map((row: any) => ({
         id: String(row.id),
         slug: row.slug || String(row.id),
         name: parseLocalizedString(row.name, 'Atelier Tool'),
         category: row.category || 'painting',
         categoryLabel: parseLocalizedString(row.categoryLabel, 'Tools'),
-        imageUrl: row.imageUrl || 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=1200&q=80',
-        galleryImages: Array.isArray(row.galleryImages) ? row.galleryImages : [],
+        imageUrl:
+          row.imageUrl ||
+          'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=1200&q=80',
+        galleryImages: parseJsonArray<string>(row.galleryImages, []),
         description: parseLocalizedString(row.description, ''),
         historicalSignificance: parseLocalizedString(row.historicalSignificance, ''),
         bestPractices: parseLocalizedString(row.bestPractices, ''),
@@ -619,98 +806,87 @@ export async function fetchLiveArchiveDataAction(): Promise<LiveArchiveData> {
         usageInstructions: parseLocalizedString(row.usageInstructions, ''),
         videoUrl: row.videoUrl || '',
         videoTitle: parseLocalizedString(row.videoTitle, ''),
-        proTips: typeof row.proTips === 'object' && row.proTips !== null ? row.proTips : { ckb: [], ar: [], en: [] },
-        usedInArtworkSlugs: Array.isArray(row.usedInArtworkSlugs) ? row.usedInArtworkSlugs : [],
+        proTips: parseJsonObject(row.proTips, { ckb: [], ar: [], en: [] }),
+        usedInArtworkSlugs: parseJsonArray<string>(row.usedInArtworkSlugs, []),
         glbUrl: row.glbUrl || '',
         audioDuration: row.audioDuration || '',
       }));
     }
 
-    // 3. Fetch Students
-    const { data: stuData, error: stuErr } = await supabase
-      .from('students')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!stuErr && Array.isArray(stuData) && stuData.length > 0) {
+    if (stuData.length > 0) {
       result.students = stuData.map((row: any) => ({
         id: String(row.id),
         slug: row.slug || String(row.id),
         fullName: parseLocalizedString(row.fullName, 'Student Artist'),
         department: parseLocalizedString(row.department, 'Fine Arts'),
         graduationYear: Number(row.graduationYear) || 2026,
-        avatarUrl: row.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+        avatarUrl:
+          row.avatarUrl ||
+          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
         bio: parseLocalizedString(row.bio, ''),
         statement: parseLocalizedString(row.statement, ''),
         studioLocation: parseLocalizedString(row.studioLocation, 'Chamchamal'),
-        awards: Array.isArray(row.awards) ? row.awards : [],
-        contactLinks: Array.isArray(row.contactLinks) ? row.contactLinks : [],
+        awards: parseJsonArray(row.awards, []),
+        contactLinks: parseJsonArray(row.contactLinks, []),
         cohort: parseLocalizedString(row.cohort, 'Class of 2026'),
-        artworkSlugs: Array.isArray(row.artworkSlugs) ? row.artworkSlugs : [],
+        artworkSlugs: parseJsonArray<string>(row.artworkSlugs, []),
         email: row.email || '',
-        disciplines: Array.isArray(row.disciplines) ? row.disciplines : [],
+        disciplines: parseJsonArray(row.disciplines, []),
       }));
     }
 
-    // 4. Fetch Faculty
-    const { data: facData, error: facErr } = await supabase
-      .from('faculty')
-      .select('*')
-      .order('order', { ascending: true });
-
-    if (!facErr && Array.isArray(facData) && facData.length > 0) {
+    if (facData.length > 0) {
       result.faculty = facData.map((row: any) => ({
         id: String(row.id),
         slug: row.slug || String(row.id),
         name: parseLocalizedString(row.name, 'Faculty Member'),
         role: parseLocalizedString(row.role, 'Faculty'),
         department: parseLocalizedString(row.department, 'Fine Arts'),
-        avatarUrl: row.avatarUrl || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80',
+        avatarUrl:
+          row.avatarUrl ||
+          'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80',
         bio: parseLocalizedString(row.bio, ''),
         officeLocation: parseLocalizedString(row.officeLocation, ''),
-        academicDegrees: Array.isArray(row.academicDegrees) ? row.academicDegrees : [],
+        academicDegrees: parseJsonArray(row.academicDegrees, []),
         contactEmail: row.contactEmail || '',
         order: Number(row.order) || 0,
       }));
     }
 
-    // 5. Fetch Collaborators
-    const { data: colData, error: colErr } = await supabase
-      .from('collaborators')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!colErr && Array.isArray(colData) && colData.length > 0) {
+    if (colData.length > 0) {
       result.collaborators = colData.map((row: any) => ({
         id: String(row.id),
         slug: row.slug || String(row.id),
         name: parseLocalizedString(row.name, 'Visiting Artist'),
         artistTitle: parseLocalizedString(row.artistTitle, 'Collaborating Artist'),
         country: parseLocalizedString(row.country, 'Kurdistan'),
-        avatarUrl: row.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
+        avatarUrl:
+          row.avatarUrl ||
+          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
         bio: parseLocalizedString(row.bio, ''),
         curatorialSummary: parseLocalizedString(row.curatorialSummary, ''),
         collaborationType: row.collaborationType || 'workshop',
-        collaborationTypeLabel: parseLocalizedString(row.collaborationTypeLabel, 'Workshop'),
+        collaborationTypeLabel: parseLocalizedString(
+          row.collaborationTypeLabel,
+          'Workshop',
+        ),
         collaborationYear: Number(row.collaborationYear) || 2026,
-        galleryPhotos: Array.isArray(row.galleryPhotos) ? row.galleryPhotos : [],
+        galleryPhotos: parseJsonArray(row.galleryPhotos, []),
         featured: Boolean(row.featured),
       }));
     }
 
-    // 6. Fetch Settings
-    const { data: settingsData } = await supabase.from('archive_settings').select('*');
-    if (Array.isArray(settingsData)) {
-      for (const row of settingsData) {
-        if (row.id === 'departments_config' && row.value) {
-          result.departmentsConfig = row.value;
-        } else if (row.id === 'gallery_settings' && row.value) {
-          result.gallerySettings = row.value;
-        }
+    for (const row of settingsData) {
+      if (row.id === 'departments_config' && row.value) {
+        result.departmentsConfig =
+          typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+      } else if (row.id === 'gallery_settings' && row.value) {
+        result.gallerySettings =
+          typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
       }
     }
   } catch (err) {
-    console.warn('[fetchLiveArchiveDataAction] Network or config notice:', err);
+    console.warn('[fetchLiveArchiveDataAction] Database notice:', err);
   }
 
   return result;

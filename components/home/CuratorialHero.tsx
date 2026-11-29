@@ -20,156 +20,26 @@ interface CuratorialHeroProps {
   onExploreClick?: () => void;
 }
 
-// 24 Deterministic Twinkling Micro-Stars
-const STAR_PARTICLES = [
-  { top: '4%', left: '8%', size: 2.2, duration: 6.5, delay: 0 },
-  { top: '8%', left: '85%', size: 2.8, duration: 8.5, delay: 1.2 },
-  { top: '15%', left: '25%', size: 1.8, duration: 5.5, delay: 0.6 },
-  { top: '19%', left: '72%', size: 2.5, duration: 7.2, delay: 2.1 },
-  { top: '27%', left: '12%', size: 3.0, duration: 9.0, delay: 0.4 },
-  { top: '31%', left: '48%', size: 1.5, duration: 6.0, delay: 1.8 },
-  { top: '38%', left: '92%', size: 2.4, duration: 8.0, delay: 2.5 },
-  { top: '44%', left: '35%', size: 2.0, duration: 7.5, delay: 0.9 },
-  { top: '51%', left: '6%', size: 3.2, duration: 10.0, delay: 1.5 },
-  { top: '56%', left: '78%', size: 1.8, duration: 6.2, delay: 2.8 },
-  { top: '63%', left: '22%', size: 2.6, duration: 8.8, delay: 0.3 },
-  { top: '68%', left: '60%', size: 2.2, duration: 7.0, delay: 1.7 },
-  { top: '74%', left: '88%', size: 3.0, duration: 9.5, delay: 2.3 },
-  { top: '79%', left: '16%', size: 1.6, duration: 5.8, delay: 0.8 },
-  { top: '84%', left: '42%', size: 2.5, duration: 8.2, delay: 1.9 },
-  { top: '89%', left: '70%', size: 2.8, duration: 9.2, delay: 0.5 },
-  { top: '93%', left: '30%', size: 2.0, duration: 6.8, delay: 2.4 },
-  { top: '96%', left: '82%', size: 2.4, duration: 7.8, delay: 1.1 },
-  { top: '11%', left: '55%', size: 2.2, duration: 7.4, delay: 1.4 },
-  { top: '23%', left: '95%', size: 1.7, duration: 6.2, delay: 2.9 },
-  { top: '35%', left: '3%', size: 2.9, duration: 8.9, delay: 0.7 },
-  { top: '48%', left: '82%', size: 1.9, duration: 6.5, delay: 1.6 },
-  { top: '60%', left: '45%', size: 2.7, duration: 8.4, delay: 2.2 },
-  { top: '72%', left: '96%', size: 2.1, duration: 7.1, delay: 0.2 },
-];
-
-// 18 Deterministic Falling Golden Droplets / Liquid Muse Dust
-const GOLDEN_DROPLETS = [
-  { left: '6%', height: 24, duration: 8.5, delay: 0 },
-  { left: '12%', height: 32, duration: 11.0, delay: 2.5 },
-  { left: '19%', height: 18, duration: 7.5, delay: 1.0 },
-  { left: '26%', height: 28, duration: 9.8, delay: 3.8 },
-  { left: '33%', height: 22, duration: 8.2, delay: 0.4 },
-  { left: '41%', height: 36, duration: 12.5, delay: 2.0 },
-  { left: '48%', height: 20, duration: 7.8, delay: 4.2 },
-  { left: '55%', height: 30, duration: 10.2, delay: 1.5 },
-  { left: '62%', height: 16, duration: 6.8, delay: 3.0 },
-  { left: '69%', height: 26, duration: 9.2, delay: 0.8 },
-  { left: '76%', height: 34, duration: 11.8, delay: 2.7 },
-  { left: '83%', height: 20, duration: 8.0, delay: 4.5 },
-  { left: '89%', height: 28, duration: 10.5, delay: 1.2 },
-  { left: '94%', height: 22, duration: 7.2, delay: 3.5 },
-  { left: '16%', height: 25, duration: 9.0, delay: 5.0 },
-  { left: '38%', height: 30, duration: 11.2, delay: 0.2 },
-  { left: '58%', height: 22, duration: 8.6, delay: 4.0 },
-  { left: '79%', height: 26, duration: 10.0, delay: 1.8 },
-];
-
-/**
- * Unified Magic Atmosphere Component
- * Combines Conic Volumetric Rays, Breathing Radial Aura, Twinkling Stars, and Soft Falling Golden Droplets
- */
-function MagicAtmosphere() {
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-      {/* 1. Deep Obsidian Radial Foundation (Dark Mode only) */}
-      <div className="absolute inset-0 bg-transparent dark:bg-[radial-gradient(circle_at_50%_25%,rgba(212,175,55,0.1)_0%,rgba(7,7,9,0.98)_75%)]" />
-
-      {/* 2. Soft Breathing Gold Light Cones */}
-      <motion.div
-        animate={{
-          opacity: [0.55, 0.85, 0.55],
-          scale: [0.98, 1.04, 0.98],
-        }}
-        transition={{
-          duration: 11,
-          repeat: Infinity,
-          ease: 'easeInOut',
-        }}
-        className="absolute -top-24 sm:-top-36 left-1/2 -translate-x-1/2 w-[340px] sm:w-[650px] md:w-[850px] h-[380px] sm:h-[500px] md:h-[600px] bg-[conic-gradient(from_90deg_at_50%_0%,rgba(212,175,55,0.16)_0deg,transparent_60deg,transparent_120deg,rgba(212,175,55,0.14)_180deg)] blur-2xl sm:blur-3xl rounded-full"
-      />
-
-      {/* Diagonal Ambient Light Rays */}
-      <div className="hidden sm:block absolute -top-24 left-[8%] w-[380px] h-[750px] origin-top bg-gradient-to-b from-gold/10 via-amber-500/5 to-transparent blur-3xl transform -rotate-[22deg] opacity-60" />
-      <div className="hidden sm:block absolute -top-24 right-[8%] w-[380px] h-[750px] origin-top bg-gradient-to-b from-gold/10 via-gold/5 to-transparent blur-3xl transform rotate-[22deg] opacity-60" />
-
-      {/* Layer A: Twinkling Micro-Stars */}
-      {STAR_PARTICLES.map((particle, idx) => (
-        <motion.div
-          key={`star-${idx}`}
-          style={{
-            top: particle.top,
-            left: particle.left,
-            width: particle.size,
-            height: particle.size,
-          }}
-          className="absolute rounded-full bg-white/80 shadow-[0_0_6px_rgba(255,255,255,0.9),0_0_12px_rgba(212,175,55,0.5)]"
-          animate={{
-            opacity: [0.15, 0.95, 0.15],
-            scale: [0.75, 1.3, 0.75],
-          }}
-          transition={{
-            duration: particle.duration,
-            repeat: Infinity,
-            ease: 'easeInOut',
-            delay: particle.delay,
-          }}
-        />
-      ))}
-
-      {/* Layer B: Golden Water Droplets (Falling Softly Downward) */}
-      {GOLDEN_DROPLETS.map((droplet, idx) => (
-        <motion.div
-          key={`droplet-${idx}`}
-          style={{
-            left: droplet.left,
-            height: droplet.height,
-            width: 1.2,
-          }}
-          className="absolute top-0 rounded-full bg-gradient-to-b from-transparent via-[#D4AF37] to-transparent shadow-[0_0_8px_rgba(212,175,55,0.7)]"
-          animate={{
-            y: [-50, 1600],
-            opacity: [0, 0.85, 0.85, 0],
-          }}
-          transition={{
-            duration: droplet.duration,
-            repeat: Infinity,
-            ease: 'linear',
-            delay: droplet.delay,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
 export function CuratorialHero({ onScanClick, onExploreClick }: CuratorialHeroProps) {
   const { t, locale } = useLanguage();
   const [showQRModal, setShowQRModal] = useState(false);
 
   return (
     <>
-      <section className="relative pt-4 sm:pt-10 md:pt-12 pb-10 sm:pb-16 md:pb-24 flex flex-col items-center text-center max-w-6xl mx-auto px-3 sm:px-4 overflow-hidden">
-        {/* Unified Magic Atmosphere with Stars & Falling Golden Rain */}
-        <MagicAtmosphere />
+      <section className="relative pt-4 sm:pt-10 md:pt-12 pb-8 sm:pb-16 md:pb-24 flex flex-col items-center text-center w-full max-w-6xl mx-auto px-1 sm:px-6 overflow-x-hidden">
 
-        {/* 1. Curatorial Badge: Organic Capsule with Pulsing Gold Dot */}
+        {/* 1. Curatorial Badge: Soft Frosted Glass Capsule */}
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="inline-flex items-center gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-stone-100/90 dark:bg-black/60 border border-gold/40 text-gold-dark dark:text-gold-light text-xs font-medium tracking-wide mb-3 sm:mb-5 shadow-sm dark:shadow-gold-glow-sm backdrop-blur-xl select-none"
+          className="inline-flex items-center gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/60 dark:bg-[#141A36]/60 border border-white/70 dark:border-indigo-300/25 text-indigo-700 dark:text-indigo-200 text-xs font-medium tracking-wide mb-3 sm:mb-5 shadow-glass-pill dark:shadow-glass-dark backdrop-blur-2xl select-none max-w-full"
         >
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gold opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-gold shadow-[0_0_8px_#D4AF37]" />
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-500 dark:bg-indigo-300 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500 dark:bg-indigo-300 shadow-[0_0_8px_rgba(99,102,241,0.8)]" />
           </span>
-          <span className="text-[10px] sm:text-xs font-semibold">
+          <span className="text-[10px] sm:text-xs font-semibold break-words whitespace-normal">
             {t.hero.topBadge}
           </span>
         </motion.div>
@@ -179,9 +49,9 @@ export function CuratorialHero({ onScanClick, onExploreClick }: CuratorialHeroPr
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.1 }}
-          className={`text-2xl sm:text-3xl md:text-5xl font-bold tracking-tight text-stone-900 dark:text-parchment-pure leading-tight sm:leading-[1.24] max-w-3xl text-balance ${
+          className={`text-xl sm:text-3xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-parchment-pure leading-tight sm:leading-[1.24] w-full max-w-3xl break-words whitespace-normal text-balance px-1 ${
             locale === 'en' ? 'font-serif' : 'font-kurdish'
-          } dark:[text-shadow:_0_2px_24px_rgba(0,0,0,0.85),_0_0_40px_rgba(212,175,55,0.12)]`}
+          } dark:[text-shadow:_0_2px_24px_rgba(8,11,26,0.85),_0_0_40px_rgba(129,140,248,0.18)]`}
         >
           {t.hero.instituteName}
         </motion.h1>
@@ -191,7 +61,7 @@ export function CuratorialHero({ onScanClick, onExploreClick }: CuratorialHeroPr
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.18 }}
-          className="text-sm sm:text-lg md:text-2xl font-semibold text-gold-dark dark:text-gold-light mt-2 sm:mt-4 font-serif tracking-wide max-w-2xl dark:drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
+          className="text-xs sm:text-lg md:text-2xl font-semibold text-indigo-600 dark:text-indigo-300 mt-2 sm:mt-4 font-serif tracking-wide w-full max-w-2xl break-words whitespace-normal px-1 dark:drop-shadow-[0_2px_12px_rgba(8,11,26,0.8)]"
         >
           {t.hero.subtitle}
         </motion.h2>
@@ -201,7 +71,7 @@ export function CuratorialHero({ onScanClick, onExploreClick }: CuratorialHeroPr
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.25 }}
-          className="mt-2.5 sm:mt-4 md:mt-5 text-xs sm:text-sm md:text-base text-stone-600 dark:text-museum-secondary/90 max-w-2xl font-normal leading-relaxed text-balance text-center mx-auto line-clamp-3 sm:line-clamp-none"
+          className="mt-2.5 sm:mt-4 md:mt-5 text-xs sm:text-sm md:text-base text-slate-600 dark:text-indigo-100/75 w-full max-w-2xl font-normal leading-relaxed break-words whitespace-normal text-balance text-center mx-auto line-clamp-3 sm:line-clamp-none px-1"
         >
           {t.hero.description}
         </motion.p>
@@ -213,29 +83,29 @@ export function CuratorialHero({ onScanClick, onExploreClick }: CuratorialHeroPr
           transition={{ duration: 0.7, delay: 0.32 }}
           className="mt-5 sm:mt-8 md:mt-10 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto max-w-xs sm:max-w-none mx-auto"
         >
-          {/* Primary Action: QR Scanner */}
+          {/* Primary Action: QR Scanner (Soft Gradient + Outer Glow + Tactile Press) */}
           <motion.button
-            whileTap={{ scale: 0.96 }}
+            whileTap={{ scale: 0.95 }}
             whileHover={{ scale: 1.03 }}
             onClick={() => {
               if (onScanClick) onScanClick();
               else setShowQRModal(true);
             }}
-            className="group relative flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-gold via-amber-400 to-amber-500 text-stone-950 font-bold text-xs sm:text-sm shadow-gold-glow hover:shadow-gold-glow-lg transition-all duration-300 w-full sm:w-auto overflow-hidden cursor-pointer"
+            className="group relative flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 text-white font-bold text-xs sm:text-sm shadow-indigo-glow hover:shadow-indigo-glow-lg border border-white/40 transition-all duration-300 w-full sm:w-auto overflow-hidden cursor-pointer active:scale-95"
           >
-            <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/45 to-transparent" />
-            <QrCode className="w-4 h-4 text-stone-950 group-hover:rotate-6 transition-transform shrink-0" />
+            <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+            <QrCode className="w-4 h-4 text-white group-hover:rotate-6 transition-transform shrink-0" />
             <span>{t.hero.scanQr || 'QR سکان بکە 🔍'}</span>
           </motion.button>
 
-          {/* Virtual 3D Tour */}
+          {/* Virtual 3D Tour (Frosted Glass + Soft Gradient + Outer Glow + Tactile Press) */}
           <Link href="/virtual-tour" className="w-full sm:w-auto">
             <motion.div
-              whileTap={{ scale: 0.96 }}
+              whileTap={{ scale: 0.95 }}
               whileHover={{ scale: 1.03 }}
-              className="flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full border border-gold/40 hover:border-gold bg-stone-100/90 dark:bg-gradient-to-r dark:from-obsidian-surface/90 dark:via-gold/15 dark:to-obsidian-surface/90 text-stone-900 dark:text-gold-light hover:text-gold-dark dark:hover:text-white backdrop-blur-md text-xs sm:text-sm font-semibold transition-all duration-300 shadow-sm dark:shadow-gold-glow-sm hover:shadow-md dark:hover:shadow-gold-glow cursor-pointer w-full sm:w-auto group"
+              className="relative flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full backdrop-blur-2xl bg-gradient-to-r from-white/75 via-indigo-50/75 to-violet-50/75 dark:from-[#181F42]/80 dark:via-[#211B4B]/75 dark:to-[#172549]/80 hover:from-white/90 hover:to-indigo-100/90 dark:hover:from-[#202956]/90 dark:hover:to-[#2B2261]/90 border border-white/80 dark:border-indigo-300/30 text-indigo-950 dark:text-indigo-100 text-xs sm:text-sm font-semibold transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-[0_12px_32px_-6px_rgba(99,102,241,0.28)] dark:hover:shadow-[0_16px_40px_-6px_rgba(139,92,246,0.42)] active:scale-95 cursor-pointer w-full sm:w-auto group overflow-hidden"
             >
-              <Box className="w-4 h-4 text-gold group-hover:rotate-12 transition-transform shrink-0" />
+              <Box className="w-4 h-4 text-indigo-600 dark:text-indigo-300 group-hover:rotate-12 transition-transform shrink-0" />
               <span>
                 {locale === 'ckb'
                   ? 'گەشتێکی ۳D 👓'

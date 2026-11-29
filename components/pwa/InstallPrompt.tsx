@@ -88,11 +88,11 @@ export function InstallPrompt() {
         transition={{ type: 'spring', damping: 25, stiffness: 350 }}
         className="fixed bottom-20 md:bottom-6 inset-x-4 max-w-md mx-auto z-50 print:hidden"
       >
-        <div className="relative rounded-3xl bg-white dark:bg-gradient-to-b dark:from-[#18181f] dark:via-obsidian-surface dark:to-[#101014] border border-stone-200/90 dark:border-2 dark:border-gold/50 p-5 shadow-lg dark:shadow-art-card backdrop-blur-2xl flex flex-col gap-3 overflow-hidden">
+        <div className="relative rounded-3xl bg-white/75 dark:bg-[#11162E]/85 border border-white/75 dark:border-indigo-300/25 p-5 shadow-glass-card-hover dark:shadow-glass-dark backdrop-blur-2xl flex flex-col gap-3 overflow-hidden">
           {/* Close Dismiss Button */}
           <button
             onClick={handleDismiss}
-            className="absolute top-3 end-3 p-1.5 rounded-full text-museum-secondary hover:text-parchment hover:bg-white/10 transition-colors"
+            className="absolute top-3 end-3 p-1.5 rounded-full text-slate-500 dark:text-indigo-200/70 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/10 transition-colors active:scale-95"
             aria-label="Dismiss banner"
           >
             <X className="w-4 h-4" />
@@ -100,15 +100,15 @@ export function InstallPrompt() {
 
           {/* Header */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-gold/30 to-obsidian border border-gold/50 flex items-center justify-center text-gold shadow-gold-glow shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500/25 via-violet-500/20 to-sky-400/25 border border-indigo-400/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 shadow-sm shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
 
             <div className="flex flex-col text-start pe-6">
-              <span className="text-[10px] text-gold uppercase tracking-wider font-mono">
+              <span className="text-[10px] text-indigo-600 dark:text-indigo-300 uppercase tracking-wider font-mono">
                 PROGRESSIVE WEB APP (PWA)
               </span>
-              <h4 className="text-xs sm:text-sm font-bold text-parchment-pure">
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-parchment-pure">
                 {locale === 'ckb'
                   ? 'ئەپەکە دابەزێنە سەر مۆبایلەکەت'
                   : locale === 'ar'
@@ -118,7 +118,7 @@ export function InstallPrompt() {
             </div>
           </div>
 
-          <p className="text-[11px] text-museum-secondary leading-relaxed">
+          <p className="text-[11px] text-slate-600 dark:text-indigo-100/70 leading-relaxed">
             {locale === 'ckb'
               ? 'بۆ ئەزموونێکی خێراتر، بینینی مۆدێلە سێ ڕەهەندییەکان و گەڕان لەناو هۆڵەکان بەبێ ئینتەرنێت.'
               : 'Add to your home screen for instantaneous offline loading and haptic 3D exhibition viewing.'}
@@ -126,8 +126,8 @@ export function InstallPrompt() {
 
           {/* Action / iOS Guide */}
           {isIOS ? (
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] text-parchment-muted">
-              <Share className="w-4 h-4 text-gold shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white/55 dark:bg-white/5 border border-white/60 dark:border-white/10 text-[11px] text-slate-700 dark:text-indigo-100/80">
+              <Share className="w-4 h-4 text-indigo-600 dark:text-indigo-300 shrink-0" />
               <span>
                 {locale === 'ckb'
                   ? 'کلیک لە دوگمەی Share بکە، پاشان "Add to Home Screen" هەڵبژێرە.'
@@ -137,7 +137,7 @@ export function InstallPrompt() {
           ) : (
             <button
               onClick={handleInstallClick}
-              className="w-full py-2.5 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold text-obsidian font-bold text-xs shadow-gold-glow hover:shadow-gold-glow-lg transition-all flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 text-white font-bold text-xs shadow-indigo-glow hover:shadow-indigo-glow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
             >
               <DownloadCloud className="w-4 h-4" />
               <span>

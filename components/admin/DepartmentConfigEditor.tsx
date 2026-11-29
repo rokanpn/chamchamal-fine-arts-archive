@@ -161,7 +161,11 @@ function LivePreviewCard({
   );
 }
 
-export function DepartmentConfigEditor() {
+export function DepartmentConfigEditor({
+  onNotify,
+}: {
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
+} = {}) {
   const { 
     departmentsConfig, 
     updateDepartmentConfig, 
@@ -209,6 +213,13 @@ export function DepartmentConfigEditor() {
   const handleSave = () => {
     updateDepartmentConfig(selectedDeptId, formData);
     setIsSavedFeedback(true);
+    if (onNotify) {
+      onNotify(
+        locale === 'ckb'
+          ? `گۆڕانکارییەکانی بەشی (${formData.title}) پاشەکەوت کران!`
+          : `Saved "${formData.title}" department settings!`
+      );
+    }
     setTimeout(() => {
       setIsSavedFeedback(false);
     }, 2800);
@@ -226,6 +237,13 @@ export function DepartmentConfigEditor() {
       resetDepartmentConfig(selectedDeptId);
       setFormData(defaultData);
       setIsSavedFeedback(true);
+      if (onNotify) {
+        onNotify(
+          locale === 'ckb'
+            ? `بەشی (${defaultData.title}) گەڕێنرایەوە باری بنەڕەت.`
+            : `Reset "${defaultData.title}" to defaults.`
+        );
+      }
       setTimeout(() => {
         setIsSavedFeedback(false);
       }, 2500);
@@ -256,7 +274,7 @@ export function DepartmentConfigEditor() {
   return (
     <div className="flex flex-col gap-8 w-full">
       {/* Banner Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card backdrop-blur-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-[#121629] border border-slate-200 dark:border-white/10 shadow-md">
         <div className="flex items-center gap-3.5">
           <div className="p-3 rounded-2xl bg-gold/10 text-gold border border-gold/25 shadow-gold-glow-sm">
             <Layers className="w-5 h-5 text-gold" />
@@ -333,7 +351,7 @@ export function DepartmentConfigEditor() {
       {/* Main Form & Live Preview Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left / Form Controls (8 Cols) */}
-        <div className="lg:col-span-7 flex flex-col gap-6 p-6 sm:p-8 rounded-3xl bg-obsidian-surface/80 border border-museum-border shadow-art-card backdrop-blur-xl">
+        <div className="lg:col-span-7 flex flex-col gap-6 p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121629] border border-slate-200 dark:border-white/10 shadow-md">
           <div className="flex items-center justify-between border-b border-museum-divider pb-4">
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-gold" />

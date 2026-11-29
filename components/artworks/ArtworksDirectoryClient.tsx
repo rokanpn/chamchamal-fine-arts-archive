@@ -109,9 +109,9 @@ export function ArtworksDirectoryClient() {
   }, [artworks, selectedDept, searchQuery, locale]);
 
   return (
-    <div className="flex flex-col gap-8 w-full max-w-7xl mx-auto px-4 py-8 pb-32">
+    <div className="flex flex-col gap-6 sm:gap-8 w-full max-w-7xl mx-auto px-0 sm:px-4 py-4 sm:py-8 pb-24 sm:pb-12 overflow-x-hidden">
       {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 w-full max-w-full">
         <Link
           href="/"
           className="inline-flex items-center gap-2 text-xs font-mono text-museum-secondary hover:text-gold transition-colors w-fit group"
@@ -124,26 +124,25 @@ export function ArtworksDirectoryClient() {
           <span>{locale === 'ckb' ? 'گەڕانەوە بۆ پەڕەی سەرەکی' : locale === 'ar' ? 'العودة للرئيسية' : 'Return Home'}</span>
         </Link>
 
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-museum-divider pb-6">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-museum-divider pb-6 w-full">
+          <div className="min-w-0 w-full">
             <div
               dir={isRTL ? 'rtl' : 'ltr'}
               className="inline-flex items-center gap-2 px-3 py-1 rounded-2xl sm:rounded-full bg-gold/10 border border-gold/30 text-gold text-xs font-mono font-bold uppercase tracking-wider mb-1 max-w-full text-right"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span className="whitespace-normal text-right leading-relaxed">
+              <span className="whitespace-normal break-words text-right leading-relaxed">
                 {locale === 'ckb' ? 'ئەرشیفی فەرمی بەشە ئەکادیمییەکان' : locale === 'ar' ? 'الأرشيف الرسمي للأقسام' : 'Official Academic Archive'}
               </span>
             </div>
-            <div className="overflow-visible">
+            <div className="w-full overflow-visible">
               <h1
-                style={{ paddingTop: '0.5em', marginTop: '-0.5em', overflow: 'visible', lineHeight: '1.8' }}
-                className="text-2xl sm:text-4xl font-bold text-stone-900 dark:text-parchment-pure overflow-visible font-serif"
+                className="text-xl sm:text-3xl md:text-4xl font-bold text-stone-900 dark:text-parchment-pure font-serif leading-relaxed break-words whitespace-normal"
               >
                 {locale === 'ckb' ? 'تەواوی شاکار و بەرهەمە تۆمارکراوەکان' : locale === 'ar' ? 'سجل الأعمال والروائع الموثقة' : 'Archived Fine Arts Masterworks'}
               </h1>
             </div>
-            <p className="text-xs sm:text-sm text-museum-secondary mt-1 max-w-2xl">
+            <p className="text-xs sm:text-sm md:text-base text-museum-secondary mt-1 max-w-2xl leading-relaxed break-words whitespace-normal">
               {locale === 'ckb'
                 ? 'کۆکراوەی سەرجەم بەرهەمە هونەرییەکان و دۆکیۆمێنتەکانی سێ بەشە سەرەکییەکەی پەیمانگە (شێوەکاری، پەیکەرسازی، سیرامیک).'
                 : locale === 'ar'
@@ -154,20 +153,20 @@ export function ArtworksDirectoryClient() {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-white/40 absolute start-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-indigo-200/50 absolute start-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={locale === 'ckb' ? 'گەڕان لە بەرهەمەکان...' : locale === 'ar' ? 'البحث في الأعمال...' : 'Search artworks...'}
-              className="w-full ps-10 pe-4 py-2.5 rounded-full bg-white/5 border border-white/10 focus:border-gold/60 text-xs text-parchment placeholder-white/40 focus:outline-none transition-colors"
+              className="w-full ps-10 pe-4 py-2.5 rounded-full bg-white/60 dark:bg-[#131834]/60 border border-white/65 dark:border-white/15 focus:border-indigo-400/60 text-xs text-slate-900 dark:text-parchment placeholder-slate-400 dark:placeholder-indigo-200/40 focus:outline-none transition-colors backdrop-blur-2xl shadow-sm"
             />
           </div>
         </div>
       </div>
 
       {/* Filter Tabs by Department */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none no-scrollbar">
+      <div className="w-full max-w-full flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto pb-2 scrollbar-none no-scrollbar px-1">
         {departmentsList.map((dept) => {
           const isSelected = selectedDept === dept.id;
           const Icon = dept.icon;
@@ -177,20 +176,20 @@ export function ArtworksDirectoryClient() {
             <button
               key={dept.id}
               onClick={() => setSelectedDept(dept.id)}
-              className={`relative px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors duration-200 select-none flex items-center gap-2 ${
+              className={`relative px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200 select-none flex items-center gap-2 active:scale-95 ${
                 isSelected
-                  ? 'text-obsidian font-semibold'
-                  : 'text-parchment-muted hover:text-parchment bg-obsidian-surface/60 border border-museum-border'
+                  ? 'text-white font-semibold'
+                  : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-xl shadow-sm'
               }`}
             >
               {isSelected && (
                 <motion.div
                   layoutId="active-dept-pill"
                   transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                  className="absolute inset-0 rounded-full bg-gradient-to-r from-gold via-[#E8C860] to-gold shadow-gold-glow -z-10"
+                  className="absolute inset-0 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 shadow-indigo-glow -z-10"
                 />
               )}
-              <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-obsidian' : 'text-gold'}`} />
+              <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-indigo-600 dark:text-indigo-300'}`} />
               <span>{label}</span>
             </button>
           );

@@ -385,13 +385,13 @@ export function QRScannerModal({ isOpen, onClose }: QRScannerModalProps) {
           className="absolute inset-0 bg-black/90 backdrop-blur-2xl"
         />
 
-        {/* Modal Window */}
+        {/* Modal Window (True iOS Frosted Glass) */}
         <motion.div
           initial={{ opacity: 0, scale: 0.92, y: 24 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.92, y: 24 }}
           transition={{ type: 'spring', damping: 26, stiffness: 340 }}
-          className="relative w-full max-w-md rounded-3xl bg-obsidian-surface border border-gold/40 p-5 sm:p-7 shadow-art-card flex flex-col items-center text-center z-10 overflow-hidden"
+          className="relative w-full max-w-md rounded-3xl backdrop-blur-2xl bg-white/80 dark:bg-[#11162E]/85 border border-white/75 dark:border-indigo-300/25 p-5 sm:p-7 shadow-glass-card-hover dark:shadow-glass-dark flex flex-col items-center text-center z-10 overflow-hidden"
         >
           {/* Close Button */}
           <button
@@ -399,15 +399,15 @@ export function QRScannerModal({ isOpen, onClose }: QRScannerModalProps) {
               stopScanner();
               onClose();
             }}
-            className="absolute top-4 end-4 p-2 rounded-full bg-white/5 hover:bg-white/10 text-museum-secondary hover:text-parchment transition-colors z-20"
+            className="absolute top-4 end-4 p-2 rounded-full bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 text-slate-600 dark:text-indigo-200 hover:text-slate-900 dark:hover:text-white transition-colors z-20 active:scale-95"
             aria-label="Close Scanner"
           >
             <X className="w-5 h-5" />
           </button>
 
           {/* Header Badge */}
-          <div className="flex items-center gap-2 text-gold text-xs font-semibold uppercase tracking-widest mb-1.5 font-mono">
-            <Camera className="w-4 h-4 text-gold" />
+          <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-300 text-xs font-semibold uppercase tracking-widest mb-1.5 font-mono">
+            <Camera className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
             <span>
               {locale === 'ckb'
                 ? 'سکانەری مۆزەخانەی چەمچەماڵ'
