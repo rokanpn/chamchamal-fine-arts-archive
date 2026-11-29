@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
     const mimeType = getMimeType(file.name, file.type);
     const key = buildObjectKey(folder, file.name);
     const arrayBuffer = await file.arrayBuffer();
-    const uploaded = await uploadToR2(key, Buffer.from(arrayBuffer), mimeType);
+    const uploaded = await uploadToR2(key, arrayBuffer, mimeType);
 
     return NextResponse.json({
       ok: true,
