@@ -18,7 +18,7 @@ import { withCacheBust } from '@/lib/cacheBust';
 
 interface ModelViewer3DProps {
   modelUrl: string;
-  posterUrl: string;
+  posterUrl?: string;
   title: string;
   vertices?: string;
   polygons?: string;
@@ -26,7 +26,7 @@ interface ModelViewer3DProps {
 
 export function ModelViewer3D({
   modelUrl,
-  posterUrl,
+  posterUrl = '',
   title,
   vertices = '380,000 Vertices',
   polygons = '760,000 Polygons',
@@ -36,6 +36,10 @@ export function ModelViewer3D({
   const [isModuleReady, setIsModuleReady] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const viewerRef = useRef<any>(null);
+
+  useEffect(() => {
+    setIsLoaded(false);
+  }, [modelUrl]);
 
   // Safely import @google/model-viewer on the client only
   useEffect(() => {
@@ -79,11 +83,14 @@ export function ModelViewer3D({
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-1/2 bg-gold/10 blur-[100px] pointer-events-none z-10" />
 
       {/* Model Viewer Container */}
-      {isModuleReady ? (
+      {isModuleReady && modelUrl ? (
         <model-viewer
+          key={modelUrl}
           ref={viewerRef}
           src={withCacheBust(modelUrl)}
-          poster={withCacheBust(posterUrl)}
+          poster={posterUrl ? withCacheBust(posterUrl) : undefined}
+          crossOrigin="anonymous"
+          crossorigin="anonymous"
           alt={title}
           auto-rotate={autoRotate ? true : undefined}
           auto-rotate-delay={1000}
@@ -111,13 +118,16 @@ export function ModelViewer3D({
       ) : (
         /* Poster Skeleton Loading Stage */
         <div className="relative w-full h-full flex items-center justify-center z-10">
-          <SafeImage
-            src={posterUrl}
-            alt={title}
-            fill
-            priority
-            className="object-cover object-center opacity-40 blur-sm"
-          />
+          {posterUrl && (
+            <SafeImage
+              src={posterUrl}
+              alt={title}
+              fill
+              priority
+              fallbackSrc=""
+              className="object-cover object-center opacity-40 blur-sm"
+            />
+          )}
           <div className="absolute inset-0 bg-obsidian/60 backdrop-blur-md" />
           <div className="relative z-20 flex flex-col items-center gap-3">
             <div className="w-10 h-10 rounded-full border-2 border-gold/30 border-t-gold animate-spin" />

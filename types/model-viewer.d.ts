@@ -24,6 +24,8 @@ export interface ModelViewerJSX extends React.DetailedHTMLProps<React.HTMLAttrib
   src?: string;
   poster?: string;
   alt?: string;
+  crossOrigin?: 'anonymous' | 'use-credentials' | '';
+  crossorigin?: 'anonymous' | 'use-credentials' | '';
   ar?: boolean | string;
   'ar-modes'?: string;
   'ar-scale'?: string;

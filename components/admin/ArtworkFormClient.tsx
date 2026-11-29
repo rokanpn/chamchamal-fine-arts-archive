@@ -90,6 +90,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
   const [showAdvancedDetails, setShowAdvancedDetails] = useState(false);
   const [showExtraMedia, setShowExtraMedia] = useState(false);
   const [show3DPreview, setShow3DPreview] = useState(true);
+  const [localModelPreviewUrl, setLocalModelPreviewUrl] = useState('');
   const [toolSearch, setToolSearch] = useState('');
   const [isQuickToolModalOpen, setIsQuickToolModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -120,7 +121,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
     locationInInstituteAr: 'قاعة المعرض الدائم',
     locationInInstituteEn: 'Main Gallery Hall',
     provenancePedestal: 'GALLERY-PEDESTAL-1',
-    imageUrl: PRESET_ART_IMAGES[0],
+    imageUrl: '',
     imageFileName: '',
     has3DModel: false,
     hasPedestal: true,
@@ -187,7 +188,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
         locationInInstituteAr: targetArtwork?.locationInInstitute?.ar || '',
         locationInInstituteEn: targetArtwork?.locationInInstitute?.en || '',
         provenancePedestal: targetArtwork.provenancePedestal || '',
-        imageUrl: targetArtwork.imageUrl || PRESET_ART_IMAGES[0],
+        imageUrl: targetArtwork.imageUrl || '',
         imageFileName: '',
         has3DModel: Boolean(targetArtwork.modelUrl),
         hasPedestal: targetArtwork.hasPedestal !== false,
@@ -1048,6 +1049,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
                   optional={true}
                   posterUrl={formData.imageUrl}
                   presets={PRESET_3D_MODELS}
+                  onLocalPreviewChange={setLocalModelPreviewUrl}
                   onChange={(url, name) =>
                     setFormData((prev) => ({
                       ...prev,
@@ -1119,8 +1121,8 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
               </div>
             </section>
 
-            {/* ── Card 3: 3D Preview Studio (Only shown when a 3D model is uploaded) ── */}
-            {Boolean(formData.modelUrl && formData.modelUrl.trim().length > 0) && (
+            {/* ── Card 3: 3D Preview Studio (Shown immediately when local or remote 3D model exists) ── */}
+            {Boolean((localModelPreviewUrl || formData.modelUrl || '').trim().length > 0) && (
               <section className="p-5 sm:p-8 rounded-3xl bg-white dark:bg-[#121629] border border-slate-200 dark:border-white/10 shadow-lg space-y-4">
                 <button
                   type="button"
@@ -1152,7 +1154,8 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
                 {show3DPreview && (
                   <div className="pt-3 border-t border-slate-200/70 dark:border-white/10">
                     <ModelPreviewStudio
-                      modelUrl={formData.modelUrl || ''}
+                      key={localModelPreviewUrl || formData.modelUrl || ''}
+                      modelUrl={localModelPreviewUrl || formData.modelUrl || ''}
                       modelFileName={formData.modelFileName}
                       hasPedestal={formData.hasPedestal !== false}
                       onPedestalChange={(val) =>

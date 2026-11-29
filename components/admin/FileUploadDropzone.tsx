@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { SafeImage } from '@/components/ui/SafeImage';
 import { useLanguage } from '@/context/LanguageContext';
 import { resolveMediaUrl, formatFileSize } from '@/lib/mediaStorage';
 import { uploadMediaToR2 } from '@/lib/mediaUpload';
@@ -11,21 +10,21 @@ const ModelViewer3D = dynamic(
   () => import('@/components/artwork/ModelViewer3D').then((m) => m.ModelViewer3D),
   { ssr: false },
 );
-import { 
-  UploadCloud, 
-  FileCheck, 
-  X, 
-  Link as LinkIcon, 
-  FileText, 
-  Music, 
-  Video, 
-  Box, 
+
+import {
+  UploadCloud,
+  FileCheck,
+  X,
+  Link as LinkIcon,
+  FileText,
+  Music,
+  Video,
+  Box,
   Image as ImageIcon,
-  ExternalLink,
   Eye,
   CheckCircle2,
   RefreshCw,
-  FolderOpen
+  FolderOpen,
 } from 'lucide-react';
 
 export type MediaType = 'image' | 'model3d' | 'audio' | 'video' | 'pdf';
@@ -41,6 +40,7 @@ interface FileUploadDropzoneProps {
   posterUrl?: string;
   presets?: { label: string; url: string }[];
   onChange: (url: string, fileName?: string, sizeBytes?: number) => void;
+  onLocalPreviewChange?: (blobUrl: string) => void;
 }
 
 export function FileUploadDropzone({
@@ -51,13 +51,16 @@ export function FileUploadDropzone({
   description,
   optional = true,
   compact = false,
-  posterUrl = 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=800&q=80',
+  posterUrl = '',
   presets = [],
   onChange,
+  onLocalPreviewChange,
 }: FileUploadDropzoneProps) {
-  const { locale, isRTL } = useLanguage();
+  const { locale } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const localBlobRef = useRef<string | null>(null);
 
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string>('');
   const [resolvedUrl, setResolvedUrl] = useState<string>('');
   const [fileName, setFileName] = useState<string>(initialFileName || '');
   const [fileSize, setFileSize] = useState<number | null>(null);
@@ -68,7 +71,25 @@ export function FileUploadDropzone({
   const [inputMode, setInputMode] = useState<'upload' | 'url'>('upload');
   const [manualUrl, setManualUrl] = useState('');
 
-  // Resolve url when value changes
+  const revokeLocalBlob = useCallback(() => {
+    if (localBlobRef.current) {
+      URL.revokeObjectURL(localBlobRef.current);
+      localBlobRef.current = null;
+    }
+    setLocalPreviewUrl('');
+  }, []);
+
+  // Revoke any active object URL on unmount to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      if (localBlobRef.current) {
+        URL.revokeObjectURL(localBlobRef.current);
+        localBlobRef.current = null;
+      }
+    };
+  }, []);
+
+  // Resolve remote value when value prop changes
   useEffect(() => {
     let active = true;
     if (value) {
@@ -79,8 +100,10 @@ export function FileUploadDropzone({
       setUploadError(null);
     } else {
       setResolvedUrl('');
-      setFileName('');
-      setFileSize(null);
+      if (!localBlobRef.current) {
+        setFileName('');
+        setFileSize(null);
+      }
     }
     return () => {
       active = false;
@@ -126,9 +149,20 @@ export function FileUploadDropzone({
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0];
+
+    // 1. Immediately create local blob URL for instant zero-latency preview
+    if (localBlobRef.current) {
+      URL.revokeObjectURL(localBlobRef.current);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    localBlobRef.current = objectUrl;
+    setLocalPreviewUrl(objectUrl);
+    setFileName(file.name);
+    setFileSize(file.size);
+    setUploadError(null);
     setIsProcessing(true);
     setUploadProgress(5);
-    setUploadError(null);
+    onLocalPreviewChange?.(objectUrl);
 
     try {
       const folder = mediaType === 'model3d' ? 'models' : mediaType === 'image' ? 'thumbnails' : 'media';
@@ -136,8 +170,6 @@ export function FileUploadDropzone({
         folder,
         onProgress: (pct) => setUploadProgress(pct),
       });
-      setFileName(file.name);
-      setFileSize(file.size);
       setResolvedUrl(uploaded.publicUrl);
       setUploadProgress(100);
       setUploadError(null);
@@ -172,10 +204,13 @@ export function FileUploadDropzone({
   };
 
   const handleClear = () => {
+    revokeLocalBlob();
+    onLocalPreviewChange?.('');
     setResolvedUrl('');
     setFileName('');
     setFileSize(null);
     setManualUrl('');
+    setUploadError(null);
     onChange('', '', 0);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -183,11 +218,17 @@ export function FileUploadDropzone({
   const handleManualUrlSubmit = (url: string) => {
     setManualUrl(url);
     if (url.trim()) {
+      revokeLocalBlob();
+      onLocalPreviewChange?.('');
       const extractedName = url.split('/').pop()?.split('?')[0] || 'remote-asset';
       setFileName(extractedName);
+      setResolvedUrl(url.trim());
       onChange(url.trim(), extractedName);
     }
   };
+
+  const activePreviewUrl = localPreviewUrl || resolvedUrl || value;
+  const hasActiveMedia = Boolean(activePreviewUrl);
 
   return (
     <div className="flex flex-col gap-3 w-full">
@@ -250,7 +291,7 @@ export function FileUploadDropzone({
       />
 
       {/* Mode A: Native File Drag & Drop Area */}
-      {inputMode === 'upload' && !value && (
+      {inputMode === 'upload' && !hasActiveMedia && (
         <div
           onDrop={handleDrop}
           onDragOver={handleDragOver}
@@ -271,23 +312,10 @@ export function FileUploadDropzone({
           </div>
 
           <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-            {isProcessing
-              ? (locale === 'ckb'
-                  ? `خەریکی بارکردنی فایلە... (${uploadProgress}%)`
-                  : `Uploading asset... (${uploadProgress}%)`)
-              : (locale === 'ckb'
-                  ? 'فایلەکە ڕابکێشە بۆ ئێرە، یان کلیک بکە بۆ هەڵبژاردن'
-                  : 'Drag & drop file here, or click to browse device')}
+            {locale === 'ckb'
+              ? 'فایلەکە ڕابکێشە بۆ ئێرە، یان کلیک بکە بۆ هەڵبژاردن'
+              : 'Drag & drop file here, or click to browse device'}
           </h4>
-
-          {isProcessing && (
-            <div className="w-full max-w-xs mt-3 h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-indigo-500 via-amber-400 to-amber-500 transition-all duration-200"
-                style={{ width: `${Math.max(8, uploadProgress)}%` }}
-              />
-            </div>
-          )}
 
           <span className="text-[10px] text-museum-secondary mt-1 font-mono">
             {currentConfig.typeName} • ({currentConfig.extensions})
@@ -300,7 +328,7 @@ export function FileUploadDropzone({
       )}
 
       {/* Mode B: Manual Web URL Input */}
-      {inputMode === 'url' && !value && (
+      {inputMode === 'url' && !hasActiveMedia && (
         <div className="flex flex-col gap-2 p-4 rounded-2xl bg-black/40 border border-museum-border">
           <div className="flex items-center gap-2">
             <input
@@ -341,7 +369,7 @@ export function FileUploadDropzone({
       )}
 
       {/* Cloud Upload Error Alert */}
-      {uploadError && !value && (
+      {uploadError && (
         <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-500/40 text-xs text-rose-700 dark:text-rose-200 flex flex-col gap-1">
           <div className="font-bold flex items-center gap-1.5">
             <span>⚠️</span>
@@ -351,32 +379,42 @@ export function FileUploadDropzone({
         </div>
       )}
 
-      {/* State: File Uploaded & Active Preview Stage */}
-      {value && (
+      {/* State: Instant Local Blob Preview & Uploaded Preview Stage */}
+      {hasActiveMedia && (
         <div className="flex flex-col gap-3 p-4 rounded-2xl bg-slate-50/90 dark:bg-black/40 border border-indigo-200 dark:border-gold/40 shadow-sm">
           {/* File Meta Header */}
           <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-indigo-500/15 dark:bg-gold/15 text-indigo-600 dark:text-gold border border-indigo-300/40 dark:border-gold/30 flex items-center justify-center shrink-0">
-                <FileCheck className="w-4 h-4" />
+                {isProcessing ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileCheck className="w-4 h-4" />
+                )}
               </div>
               <div className="flex flex-col min-w-0">
                 <span className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[240px] sm:max-w-md">
-                  {fileName || value.split('/').pop()?.split('?')[0] || 'Active Media Asset'}
+                  {fileName || activePreviewUrl.split('/').pop()?.split('?')[0] || 'Active Media Asset'}
                 </span>
                 <span className="text-[10px] text-museum-secondary font-mono flex items-center gap-2">
                   <span>{currentConfig.typeName}</span>
-                  {fileSize && (
+                  {fileSize ? (
                     <>
                       <span>•</span>
                       <span className="text-gold">{formatFileSize(fileSize)}</span>
                     </>
-                  )}
+                  ) : null}
                   <span>•</span>
-                  <span className="text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Loaded</span>
-                  </span>
+                  {isProcessing ? (
+                    <span className="text-amber-500 font-semibold">
+                      {locale === 'ckb' ? `بارکردن... ${uploadProgress}%` : `Uploading ${uploadProgress}%`}
+                    </span>
+                  ) : (
+                    <span className="text-emerald-500 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>{uploadError ? 'Local Preview' : 'Loaded'}</span>
+                    </span>
+                  )}
                 </span>
               </div>
             </div>
@@ -386,7 +424,7 @@ export function FileUploadDropzone({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-parchment transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-slate-700 dark:text-parchment transition-colors"
                 title="Replace file"
               >
                 {locale === 'ckb' ? 'گۆڕین' : 'Replace'}
@@ -402,29 +440,39 @@ export function FileUploadDropzone({
             </div>
           </div>
 
+          {isProcessing && (
+            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-indigo-500 via-amber-400 to-amber-500 transition-all duration-200"
+                style={{ width: `${Math.max(8, uploadProgress)}%` }}
+              />
+            </div>
+          )}
+
           {/* Dynamic Live Media Preview Stage */}
           <div className="w-full rounded-xl overflow-hidden bg-black/80 border border-museum-border/60">
-            {/* 1. Image Preview (compact inside modals, tall on dedicated pages) */}
-            {mediaType === 'image' && (resolvedUrl || value) && (
+            {/* 1. Image Preview (Instant blob or remote image — never overridden by placeholder) */}
+            {mediaType === 'image' && (
               <div
                 className={`relative w-full flex items-center justify-center p-2 bg-black/90 overflow-hidden ${
                   compact ? 'h-36 max-h-40' : 'h-[280px] sm:h-[380px] p-3'
                 }`}
               >
-                <SafeImage
-                  src={resolvedUrl || value}
+                <img
+                  key={activePreviewUrl}
+                  src={activePreviewUrl}
                   alt={fileName || 'Preview'}
-                  fill
-                  className="object-contain p-1.5 mx-auto"
+                  className="max-w-full max-h-full object-contain p-1.5 mx-auto"
                 />
               </div>
             )}
 
             {/* 2. 3D Model Live Stage */}
-            {mediaType === 'model3d' && resolvedUrl && (
+            {mediaType === 'model3d' && (
               <div className="w-full">
                 <ModelViewer3D
-                  modelUrl={resolvedUrl}
+                  key={activePreviewUrl}
+                  modelUrl={activePreviewUrl}
                   posterUrl={posterUrl}
                   title={fileName || '3D Inspection Test'}
                   vertices="Live Photogrammetry Mesh"
@@ -434,32 +482,34 @@ export function FileUploadDropzone({
             )}
 
             {/* 3. Audio Narration Player */}
-            {mediaType === 'audio' && resolvedUrl && (
+            {mediaType === 'audio' && (
               <div className="p-4 flex flex-col gap-2">
                 <span className="text-[10px] text-gold uppercase tracking-wider font-mono">
                   {locale === 'ckb' ? 'تاقیکردنەوەی دەنگ:' : 'Audio Playback Test:'}
                 </span>
                 <audio
+                  key={activePreviewUrl}
                   controls
-                  src={resolvedUrl}
+                  src={activePreviewUrl}
                   className="w-full h-10 accent-gold"
                 />
               </div>
             )}
 
             {/* 4. Video Player */}
-            {mediaType === 'video' && resolvedUrl && (
+            {mediaType === 'video' && (
               <div className="relative aspect-video w-full bg-black">
                 <video
+                  key={activePreviewUrl}
                   controls
-                  src={resolvedUrl}
+                  src={activePreviewUrl}
                   className="w-full h-full object-contain"
                 />
               </div>
             )}
 
             {/* 5. PDF Research Document */}
-            {mediaType === 'pdf' && resolvedUrl && (
+            {mediaType === 'pdf' && (
               <div className="p-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <FileText className="w-8 h-8 text-gold" />
@@ -474,7 +524,7 @@ export function FileUploadDropzone({
                 </div>
 
                 <a
-                  href={resolvedUrl}
+                  href={activePreviewUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-1.5 rounded-xl bg-gold/15 text-gold hover:bg-gold/25 border border-gold/40 text-xs font-semibold flex items-center gap-1.5 transition-all"

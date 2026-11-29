@@ -277,7 +277,8 @@ export function ModelPreviewStudio({
   const [isCanvasActive, setIsCanvasActive] = useState(true);
 
   // Resolve Blob/idb:// or external URL safely
-  const { resolvedUrl, isLoading: isResolvingUrl } = useResolvedMediaUrl(modelUrl);
+  const { resolvedUrl } = useResolvedMediaUrl(modelUrl);
+  const effectiveUrl = modelUrl.startsWith('blob:') ? modelUrl : (resolvedUrl || modelUrl);
 
   useEffect(() => {
     setMounted(true);
@@ -376,8 +377,9 @@ export function ModelPreviewStudio({
           </span>
         </div>
 
-        {mounted && resolvedUrl ? (
+        {mounted && effectiveUrl ? (
           <StudioErrorBoundary
+            key={`boundary-${effectiveUrl}`}
             fallback={
               <div className="flex flex-col items-center justify-center h-full p-6 text-center gap-2 text-amber-900 bg-[#ece7df]">
                 <AlertCircle className="w-8 h-8 text-amber-700" />
@@ -401,6 +403,7 @@ export function ModelPreviewStudio({
               }
             >
               <Canvas
+                key={`canvas-${effectiveUrl}`}
                 shadows={!isMobileViewport}
                 dpr={isMobileViewport ? [1, 1.5] : [1, 2]}
                 frameloop={isCanvasActive ? 'always' : 'never'}
@@ -451,7 +454,8 @@ export function ModelPreviewStudio({
 
                 {/* 5. 3D Model with Real-Time Scale Multiplier */}
                 <StudioGLBModel
-                  url={resolvedUrl}
+                  key={effectiveUrl}
+                  url={effectiveUrl}
                   modelScale={modelScale}
                   hasPedestal={hasPedestal}
                   onDimensionsMeasured={setMeasuredDims}
