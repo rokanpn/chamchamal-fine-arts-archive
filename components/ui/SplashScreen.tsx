@@ -66,13 +66,13 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
     }
   }, [isHome, markComplete]);
 
-  // Configure video playback rate & autoplay whenever splash is visible, with a hard 1.5s max cap
+  // Configure video playback rate & autoplay whenever splash is visible, with a 4.5s safety fallback timeout
   useEffect(() => {
     if (!isVisible) return;
 
     const maxTimer = window.setTimeout(() => {
       dismissSplash();
-    }, 1500);
+    }, 4500);
 
     const videoEl = videoRef.current;
     if (videoEl) {
@@ -85,7 +85,7 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
       const playPromise = videoEl.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
-          // Ignore autoplay restriction errors; 1.5s cap or Skip button dismisses splash
+          // Ignore autoplay restriction errors; 4.5s fallback or Skip button dismisses splash
         });
       }
     }
@@ -158,18 +158,15 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
             className="w-full h-[100dvh] object-cover md:w-auto md:max-w-full md:object-contain block pointer-events-none"
           />
 
-          {/* Subtle Skip Button (Bottom Center) */}
-          <motion.button
+          {/* Subtle Clickable Skip Button (Bottom Corner) */}
+          <button
             type="button"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35, duration: 0.3 }}
             onClick={dismissSplash}
-            className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[10000] text-xs px-4 py-1.5 rounded-full backdrop-blur-sm md:backdrop-blur-xl bg-black/30 hover:bg-black/45 text-white border border-white/35 shadow-[0_6px_20px_rgba(0,0,0,0.18)] font-medium cursor-pointer active:scale-95 transition-all"
-            aria-label="تێپەڕاندن"
+            className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] end-5 z-[10000] text-xs px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 text-white border border-white/35 shadow-[0_6px_20px_rgba(0,0,0,0.22)] font-medium cursor-pointer active:scale-95 transition-all"
+            aria-label="تێپەڕاندن / Skip"
           >
-            تێپەڕاندن
-          </motion.button>
+            تێپەڕاندن / Skip
+          </button>
         </motion.div>
       )}
     </AnimatePresence>
