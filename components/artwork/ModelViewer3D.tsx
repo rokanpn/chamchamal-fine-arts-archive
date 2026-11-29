@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLanguage } from '@/context/LanguageContext';
@@ -59,12 +59,28 @@ export function ModelViewer3D({
     };
   }, []);
 
+  const lockTargetToMeshCenter = useCallback((el: any) => {
+    if (!el) return;
+    if (typeof el.getBoundingBoxCenter === 'function') {
+      const center = el.getBoundingBoxCenter();
+      if (
+        center &&
+        Number.isFinite(center.x) &&
+        Number.isFinite(center.y) &&
+        Number.isFinite(center.z)
+      ) {
+        el.cameraTarget = `${center.x}m ${center.y}m ${center.z}m`;
+      }
+    }
+    el.fieldOfView = 'auto';
+    el.jumpCameraToGoal?.();
+  }, []);
+
   const handleResetCamera = () => {
-    if (viewerRef.current) {
-      viewerRef.current.cameraOrbit = '0deg 75deg 105%';
-      viewerRef.current.cameraTarget = 'auto auto auto';
-      viewerRef.current.fieldOfView = 'auto';
-      viewerRef.current.jumpCameraToGoal?.();
+    const el = viewerRef.current;
+    if (el) {
+      el.cameraOrbit = '0deg 75deg 105%';
+      lockTargetToMeshCenter(el);
     }
   };
 
@@ -85,6 +101,23 @@ export function ModelViewer3D({
     }
     return withCacheBust(normalized);
   })();
+
+  // Lock camera target directly to actual geometry bounding box center on model load
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!isModuleReady || !directModelUrl || !el) return;
+
+    const handleLoad = () => {
+      setIsLoaded(true);
+      el.cameraOrbit = '0deg 75deg 105%';
+      lockTargetToMeshCenter(el);
+    };
+
+    el.addEventListener('load', handleLoad);
+    return () => {
+      el.removeEventListener('load', handleLoad);
+    };
+  }, [isModuleReady, directModelUrl, lockTargetToMeshCenter]);
 
   const handleToggleAutoRotate = () => {
     setAutoRotate((prev) => !prev);
@@ -118,7 +151,6 @@ export function ModelViewer3D({
           camera-controls
           disable-pan
           bounds="tight"
-          camera-target="auto auto auto"
           field-of-view="auto"
           min-camera-orbit="auto auto 80%"
           max-camera-orbit="auto auto 250%"
@@ -130,9 +162,7 @@ export function ModelViewer3D({
           ar-modes="scene-viewer webxr quick-look"
           ar-scale="auto"
           ar-placement="floor"
-          camera-orbit="0deg 75deg 105%"
           touch-action="pan-y"
-          onLoad={() => setIsLoaded(true)}
           style={{ width: '100%', height: '100%', backgroundColor: 'transparent' }}
           className="relative z-20 cursor-grab active:cursor-grabbing focus:outline-none"
         >

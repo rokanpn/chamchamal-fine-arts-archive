@@ -171,7 +171,7 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
   }
 
   return (
-    <div className="flex flex-col gap-8 sm:gap-14 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
+    <div className="flex flex-col gap-8 sm:gap-14 w-full max-w-full overflow-x-hidden pb-28 md:pb-12 safe-bottom">
       {/* Archival Breadcrumb & Navigation Bar */}
       <nav
         aria-label="Breadcrumb Navigation"

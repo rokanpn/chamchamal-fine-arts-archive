@@ -18,6 +18,7 @@ export interface ModelViewerElement extends HTMLElement {
   fieldOfView: string;
   resetTurntableRotation(): void;
   jumpCameraToGoal(): void;
+  getBoundingBoxCenter(): { x: number; y: number; z: number };
 }
 
 export interface ModelViewerJSX extends React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> {
