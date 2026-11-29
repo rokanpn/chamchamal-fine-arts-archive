@@ -448,8 +448,12 @@ function CeramicPedestalBay({
 
       {/* Minimalist Stepped Ceramic Pedestal & Display */}
       <group position={[xPosition, 0, zPosition]} rotation={[0, rotationY, 0]}>
-        {/* Recessed Warm Gallery Down-Spotlight (Only mounted within proximity to respect GPU light cap) */}
-        {(isModelActive || hovered) && (
+        {/* Recessed Warm Gallery Down-Spotlight (Desktop proximity only to reduce mobile GPU light load) */}
+        {(isModelActive || hovered) &&
+          !(
+            typeof window !== 'undefined' &&
+            (window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches)
+          ) && (
           <pointLight
             ref={spotlightRef}
             position={[0, 3.05, 0.25]}

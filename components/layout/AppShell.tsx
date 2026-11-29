@@ -83,7 +83,7 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Refined Museum Curatorial Footer (Hidden on 3D Virtual Tour & Admin) */}
         {!hidePublicChrome && (
-          <footer className="relative z-20 border-t border-white/60 dark:border-white/10 bg-white/65 md:bg-white/50 dark:bg-[#0D1126]/80 md:dark:bg-[#0D1126]/60 backdrop-blur-sm md:backdrop-blur-2xl mt-auto py-8 pb-24 md:pb-8 px-4 sm:px-8 print:hidden shadow-[0_-8px_30px_rgba(99,102,241,0.06)] dark:shadow-none">
+          <footer className="relative z-20 border-t border-white/60 dark:border-white/10 bg-white/65 md:bg-white/50 dark:bg-[#0D1126]/80 md:dark:bg-[#0D1126]/60 md:backdrop-blur-2xl mt-auto py-8 pb-24 md:pb-8 px-4 sm:px-8 print:hidden shadow-[0_-8px_30px_rgba(99,102,241,0.06)] dark:shadow-none">
             <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600 dark:text-museum-secondary">
               <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-start">
                 <span className="font-semibold text-slate-900 dark:text-parchment">

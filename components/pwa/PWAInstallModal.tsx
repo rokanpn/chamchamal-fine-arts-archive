@@ -172,7 +172,7 @@ export function PWAInstallModal() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
             transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-            className="relative w-full max-w-md rounded-3xl bg-gradient-to-br from-cyan-500/20 to-sky-600/20 bg-[#090d16]/90 border border-cyan-400/50 shadow-[0_0_40px_rgba(6,182,212,0.3)] backdrop-blur-xl p-6 text-white overflow-hidden"
+            className="relative w-full max-w-md rounded-3xl bg-gradient-to-br from-cyan-500/20 to-sky-600/20 bg-[#090d16]/90 border border-cyan-400/50 shadow-[0_0_40px_rgba(6,182,212,0.3)] md:backdrop-blur-xl p-6 text-white overflow-hidden"
           >
             {/* Top Cyan Specular Glow */}
             <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-300/80 to-transparent pointer-events-none" />

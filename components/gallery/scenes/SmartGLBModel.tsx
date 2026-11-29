@@ -207,13 +207,31 @@ function LoadedGLBMesh({
     }
   });
 
-  // Dispose only cloned wrapper materials if cloned separately; GLTF cache is cleared on hall exit
+  // Dispose geometries and materials on unmount to prevent mobile WebGL memory buildup
   useEffect(() => {
     revealProgressRef.current = 0;
     if (animGroupRef.current) {
       const startScale = finalScale * 0.82;
       animGroupRef.current.scale.set(startScale, startScale, startScale);
     }
+
+    return () => {
+      cloned.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry?.dispose?.();
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((mat) => {
+          if (!mat) return;
+          Object.values(mat).forEach((val) => {
+            if (val && typeof val === 'object' && 'isTexture' in val) {
+              (val as THREE.Texture).dispose?.();
+            }
+          });
+          mat.dispose?.();
+        });
+      });
+    };
   }, [cloned, finalScale]);
 
   return (

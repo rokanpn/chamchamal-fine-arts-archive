@@ -33,7 +33,7 @@ export function CuratorialHero({ onScanClick, onExploreClick }: CuratorialHeroPr
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="inline-flex items-center gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/60 dark:bg-[#141A36]/60 border border-white/70 dark:border-indigo-300/25 text-indigo-700 dark:text-indigo-200 text-xs font-medium tracking-wide mb-3 sm:mb-5 shadow-glass-pill dark:shadow-glass-dark backdrop-blur-2xl select-none max-w-full"
+          className="inline-flex items-center gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/60 dark:bg-[#141A36]/60 border border-white/70 dark:border-indigo-300/25 text-indigo-700 dark:text-indigo-200 text-xs font-medium tracking-wide mb-3 sm:mb-5 shadow-glass-pill dark:shadow-glass-dark md:backdrop-blur-2xl select-none max-w-full"
         >
           <span className="relative flex h-2 w-2 shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-500 dark:bg-indigo-300 opacity-75" />
@@ -103,7 +103,7 @@ export function CuratorialHero({ onScanClick, onExploreClick }: CuratorialHeroPr
             <motion.div
               whileTap={{ scale: 0.95 }}
               whileHover={{ scale: 1.03 }}
-              className="relative flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full backdrop-blur-2xl bg-gradient-to-r from-white/75 via-indigo-50/75 to-violet-50/75 dark:from-[#181F42]/80 dark:via-[#211B4B]/75 dark:to-[#172549]/80 hover:from-white/90 hover:to-indigo-100/90 dark:hover:from-[#202956]/90 dark:hover:to-[#2B2261]/90 border border-white/80 dark:border-indigo-300/30 text-indigo-950 dark:text-indigo-100 text-xs sm:text-sm font-semibold transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-[0_12px_32px_-6px_rgba(99,102,241,0.28)] dark:hover:shadow-[0_16px_40px_-6px_rgba(139,92,246,0.42)] active:scale-95 cursor-pointer w-full sm:w-auto group overflow-hidden"
+              className="relative flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full md:backdrop-blur-2xl bg-gradient-to-r from-white/75 via-indigo-50/75 to-violet-50/75 dark:from-[#181F42]/80 dark:via-[#211B4B]/75 dark:to-[#172549]/80 hover:from-white/90 hover:to-indigo-100/90 dark:hover:from-[#202956]/90 dark:hover:to-[#2B2261]/90 border border-white/80 dark:border-indigo-300/30 text-indigo-950 dark:text-indigo-100 text-xs sm:text-sm font-semibold transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-[0_12px_32px_-6px_rgba(99,102,241,0.28)] dark:hover:shadow-[0_16px_40px_-6px_rgba(139,92,246,0.42)] active:scale-95 cursor-pointer w-full sm:w-auto group overflow-hidden"
             >
               <Box className="w-4 h-4 text-indigo-600 dark:text-indigo-300 group-hover:rotate-12 transition-transform shrink-0" />
               <span>

@@ -622,8 +622,12 @@ function CircularSculptureDisplay({
 
   return (
     <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
-      {/* Overhead Warm Focused Gallery Luminaire (Only active when nearby to respect WebGL max light limits) */}
-      {(isModelActive || hovered) && (
+      {/* Overhead Warm Focused Gallery Luminaire (Desktop proximity only to reduce mobile GPU light load) */}
+      {(isModelActive || hovered) &&
+        !(
+          typeof window !== 'undefined' &&
+          (window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches)
+        ) && (
         <pointLight
           ref={lightRef}
           position={[0, 3.4, 0.4]}

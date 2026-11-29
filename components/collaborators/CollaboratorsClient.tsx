@@ -92,7 +92,7 @@ export function CollaboratorsClient() {
                 className={`px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap active:scale-95 ${
                   isSelected
                     ? 'bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 text-white shadow-indigo-glow font-bold'
-                    : 'bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white backdrop-blur-sm md:backdrop-blur-xl'
+                    : 'bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white md:backdrop-blur-xl'
                 }`}
               >
                 {label}
@@ -110,7 +110,7 @@ export function CollaboratorsClient() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.08 }}
-            className="group min-w-0 rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark backdrop-blur-sm md:backdrop-blur-2xl p-4 sm:p-8 flex flex-col justify-between gap-5 sm:gap-6 overflow-hidden relative"
+            className="group min-w-0 rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 transition-all duration-300 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark md:backdrop-blur-2xl p-4 sm:p-8 flex flex-col justify-between gap-5 sm:gap-6 overflow-hidden relative"
           >
             {/* Top Card Bar: Avatar & Titles */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

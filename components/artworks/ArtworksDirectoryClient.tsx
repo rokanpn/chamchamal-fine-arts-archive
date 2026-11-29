@@ -266,7 +266,7 @@ export function ArtworksDirectoryClient() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={locale === 'ckb' ? 'گەڕان لە بەرهەمەکان...' : locale === 'ar' ? 'البحث في الأعمال...' : 'Search artworks...'}
-              className="w-full ps-10 pe-4 py-2.5 rounded-full bg-white/60 dark:bg-[#131834]/60 border border-white/65 dark:border-white/15 focus:border-indigo-400/60 text-xs text-slate-900 dark:text-parchment placeholder-slate-400 dark:placeholder-indigo-200/40 focus:outline-none transition-colors backdrop-blur-sm md:backdrop-blur-2xl shadow-sm"
+              className="w-full ps-10 pe-4 py-2.5 rounded-full bg-white/60 dark:bg-[#131834]/60 border border-white/65 dark:border-white/15 focus:border-indigo-400/60 text-xs text-slate-900 dark:text-parchment placeholder-slate-400 dark:placeholder-indigo-200/40 focus:outline-none transition-colors md:backdrop-blur-2xl shadow-sm"
             />
           </div>
         </div>
@@ -286,7 +286,7 @@ export function ArtworksDirectoryClient() {
               className={`relative px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200 select-none flex items-center gap-2 active:scale-95 ${
                 isSelected
                   ? 'text-white font-semibold'
-                  : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-sm md:backdrop-blur-xl shadow-sm'
+                  : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 md:backdrop-blur-xl shadow-sm'
               }`}
             >
               {isSelected && (

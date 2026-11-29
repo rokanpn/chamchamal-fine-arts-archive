@@ -115,6 +115,9 @@ function ArtworkFrame3D({ artwork, index, total, isFocused, locale, onFocus, onO
   const [hovered, setHovered] = useState(false);
   const meshRef = useRef<THREE.Group>(null);
   const lightRef = useRef<THREE.PointLight>(null);
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches);
 
   const isLeft = index % 2 === 0;
   const zPosition = -(ENTRY_BUFFER + index * SPACING_INTERVAL);
@@ -161,15 +164,17 @@ function ArtworkFrame3D({ artwork, index, total, isFocused, locale, onFocus, onO
         </mesh>
       </group>
 
-      {/* Spotlight */}
-      <pointLight
-        ref={lightRef}
-        position={[0, frameH / 2 + 0.4, 0.6]}
-        intensity={hovered || isFocused ? 22 : 16}
-        distance={5.5}
-        decay={2}
-        color={hovered || isFocused ? '#fff7dc' : '#fff3d1'}
-      />
+      {/* Spotlight (Desktop only to reduce mobile shader/light load) */}
+      {!isMobile && (
+        <pointLight
+          ref={lightRef}
+          position={[0, frameH / 2 + 0.4, 0.6]}
+          intensity={hovered || isFocused ? 22 : 16}
+          distance={5.5}
+          decay={2}
+          color={hovered || isFocused ? '#fff7dc' : '#fff3d1'}
+        />
+      )}
 
       {/* Artwork frame assembly */}
       <group ref={meshRef}>

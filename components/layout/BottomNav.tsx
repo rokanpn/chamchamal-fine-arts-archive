@@ -39,7 +39,7 @@ export function BottomNav() {
       className="fixed bottom-[max(0.6rem,env(safe-area-inset-bottom))] inset-x-0 z-40 max-w-[320px] xs:max-w-[350px] mx-auto md:hidden landscape:hidden print:hidden px-2 pointer-events-none"
     >
       {/* Sleek Modern Floating App Dock (True Frosted Glass) */}
-      <div className="relative flex items-center justify-between px-2 py-1 rounded-full backdrop-blur-2xl bg-white/65 dark:bg-[#10152E]/70 border border-white/65 dark:border-indigo-300/20 shadow-glass-nav dark:shadow-glass-dark pointer-events-auto">
+      <div className="relative flex items-center justify-between px-2 py-1 rounded-full md:backdrop-blur-2xl bg-white/65 dark:bg-[#10152E]/70 border border-white/65 dark:border-indigo-300/20 shadow-glass-nav dark:shadow-glass-dark pointer-events-auto">
         {/* Subtle top edge specular light line */}
         <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/80 dark:via-indigo-300/30 to-transparent pointer-events-none" />
 

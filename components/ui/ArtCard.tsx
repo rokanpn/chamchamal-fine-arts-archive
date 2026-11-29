@@ -82,7 +82,7 @@ export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardPr
             transformStyle: 'preserve-3d',
           }}
           whileTap={{ scale: 0.97 }}
-          className="group relative flex flex-col rounded-lg sm:rounded-2xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark transition-all duration-300 overflow-hidden cursor-pointer backdrop-blur-sm md:backdrop-blur-2xl"
+          className="group relative flex flex-col rounded-lg sm:rounded-2xl bg-white/95 md:bg-white/60 dark:bg-[#131834]/95 md:dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark transition-all duration-300 overflow-hidden cursor-pointer md:backdrop-blur-2xl"
         >
           {/* Dynamic Specular Glare / Sheen Follower */}
           <motion.div
@@ -101,7 +101,7 @@ export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardPr
               src={artwork.imageUrl}
               alt={title}
               fill
-              priority={index < 3}
+              priority={index < 2}
               className="object-contain object-center p-0.5 sm:p-1 transition-transform duration-700 ease-out group-hover:scale-105"
             />
 
@@ -111,13 +111,13 @@ export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardPr
             {/* Top Floating Badges */}
             <div className="absolute top-1 sm:top-2.5 inset-x-1 sm:inset-x-2.5 z-20 flex items-center justify-between pointer-events-none gap-0.5 sm:gap-1">
               {/* Category Pill */}
-              <span className="px-1 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[7px] sm:text-[9px] md:text-[10px] font-medium tracking-tight sm:tracking-wide bg-white/25 dark:bg-slate-950/60 text-white border border-white/30 dark:border-white/15 backdrop-blur-sm md:backdrop-blur-xl shadow-sm truncate max-w-[55%] sm:max-w-none">
+              <span className="px-1 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[7px] sm:text-[9px] md:text-[10px] font-medium tracking-tight sm:tracking-wide bg-white/25 dark:bg-slate-950/60 text-white border border-white/30 dark:border-white/15 md:backdrop-blur-xl shadow-sm truncate max-w-[55%] sm:max-w-none">
                 {categoryLabel}
               </span>
 
               {/* 3D / AR Indicator Badge */}
               {artwork.has3DModel ? (
-                <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[7px] sm:text-[9px] md:text-[10px] font-bold tracking-wider bg-indigo-500/45 text-white border border-white/40 backdrop-blur-sm md:backdrop-blur-xl shadow-[0_0_14px_rgba(99,102,241,0.45)] shrink-0">
+                <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[7px] sm:text-[9px] md:text-[10px] font-bold tracking-wider bg-indigo-500/45 text-white border border-white/40 md:backdrop-blur-xl shadow-[0_0_14px_rgba(99,102,241,0.45)] shrink-0">
                   <Box className="w-2 h-2 sm:w-3 sm:h-3 text-indigo-100 animate-spin-slow" />
                   <span>3D</span>
                 </span>
@@ -130,7 +130,7 @@ export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardPr
 
             {/* Hover Inspect Indicator Center */}
             <div className="absolute inset-0 z-20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-              <div className="flex items-center gap-1 sm:gap-2 px-1.5 sm:px-3.5 py-0.5 sm:py-1.5 rounded-full bg-white/80 dark:bg-[#131834]/85 border border-white/80 dark:border-indigo-300/35 text-indigo-950 dark:text-indigo-100 text-[8px] sm:text-xs font-semibold backdrop-blur-sm md:backdrop-blur-xl shadow-glass-pill">
+              <div className="flex items-center gap-1 sm:gap-2 px-1.5 sm:px-3.5 py-0.5 sm:py-1.5 rounded-full bg-white/80 dark:bg-[#131834]/85 border border-white/80 dark:border-indigo-300/35 text-indigo-950 dark:text-indigo-100 text-[8px] sm:text-xs font-semibold md:backdrop-blur-xl shadow-glass-pill">
                 <Eye className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-indigo-600 dark:text-indigo-300" />
                 <span>
                   {artwork.has3DModel

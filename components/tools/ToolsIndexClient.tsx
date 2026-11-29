@@ -102,7 +102,7 @@ export function ToolsIndexClient() {
                 className={`relative px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all duration-200 select-none flex items-center gap-1.5 sm:gap-2 active:scale-95 ${
                   isSelected
                     ? 'text-white font-bold'
-                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 backdrop-blur-sm md:backdrop-blur-xl shadow-sm'
+                    : 'text-slate-700 dark:text-indigo-100/75 hover:text-slate-950 dark:hover:text-white bg-white/55 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 md:backdrop-blur-xl shadow-sm'
                 }`}
               >
                 {isSelected && (
@@ -153,7 +153,7 @@ export function ToolsIndexClient() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.5, delay: (idx % 3) * 0.1 }}
-                className="group relative min-w-0 rounded-xl sm:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark flex flex-col justify-between overflow-hidden backdrop-blur-sm md:backdrop-blur-2xl transition-all duration-300"
+                className="group relative min-w-0 rounded-xl sm:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark flex flex-col justify-between overflow-hidden md:backdrop-blur-2xl transition-all duration-300"
               >
                 <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-stone-400/20 dark:via-white/15 to-transparent pointer-events-none" />
 
@@ -287,7 +287,7 @@ export function ToolsIndexClient() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setPreviewTool(null)}
-              className="absolute inset-0 bg-black/85 backdrop-blur-sm md:backdrop-blur-2xl"
+              className="absolute inset-0 bg-black/85 md:backdrop-blur-2xl"
             />
 
             <motion.div
@@ -295,7 +295,7 @@ export function ToolsIndexClient() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 20 }}
               transition={{ type: 'spring', damping: 26, stiffness: 340 }}
-              className="relative w-full max-w-3xl max-h-[92vh] rounded-3xl backdrop-blur-sm md:backdrop-blur-2xl bg-white/80 dark:bg-[#11162E]/85 border border-white/75 dark:border-indigo-300/25 shadow-glass-card-hover dark:shadow-glass-dark flex flex-col z-10 overflow-hidden"
+              className="relative w-full max-w-3xl max-h-[92vh] rounded-3xl md:backdrop-blur-2xl bg-white/80 dark:bg-[#11162E]/85 border border-white/75 dark:border-indigo-300/25 shadow-glass-card-hover dark:shadow-glass-dark flex flex-col z-10 overflow-hidden"
             >
               {/* Modal Header */}
               <div className="px-6 py-4 border-b border-museum-divider flex items-center justify-between bg-black/40">

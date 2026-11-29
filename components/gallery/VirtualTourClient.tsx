@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useMemo, Suspense, useEffect, useCallback, lazy } from 'react';
+import React, { useState, useRef, useMemo, Suspense, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import * as THREE from 'three';
 import { SafeImage } from '@/components/ui/SafeImage';
@@ -44,14 +45,17 @@ import {
 // Scene component imports (keep Lobby immediate; lazy-load heavy halls for fast startup)
 import { LobbyScene, SceneType, LobbyHallId } from './scenes/LobbyScene';
 
-const PaintingScene = lazy(() =>
-  import('./scenes/PaintingScene').then((m) => ({ default: m.PaintingScene }))
+const PaintingScene = dynamic(
+  () => import('./scenes/PaintingScene').then((m) => m.PaintingScene),
+  { ssr: false },
 );
-const SculptureScene = lazy(() =>
-  import('./scenes/SculptureScene').then((m) => ({ default: m.SculptureScene }))
+const SculptureScene = dynamic(
+  () => import('./scenes/SculptureScene').then((m) => m.SculptureScene),
+  { ssr: false },
 );
-const MixedScene = lazy(() =>
-  import('./scenes/MixedScene').then((m) => ({ default: m.MixedScene }))
+const MixedScene = dynamic(
+  () => import('./scenes/MixedScene').then((m) => m.MixedScene),
+  { ssr: false },
 );
 
 // Bridges R3F Suspense fallback state to outer HTML loading bar
@@ -141,7 +145,10 @@ export function VirtualTourClient() {
   const [isCanvasActive, setIsCanvasActive] = useState(true);
 
   useEffect(() => {
-    const checkMobile = () => setIsMobileViewport(window.innerWidth < 768);
+    const checkMobile = () =>
+      setIsMobileViewport(
+        window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches,
+      );
     checkMobile();
     window.addEventListener('resize', checkMobile);
 
@@ -762,7 +769,7 @@ export function VirtualTourClient() {
       <Canvas
         camera={{ position: [0, 1.7, 1.8], fov: 55, near: 0.1, far: 100 }}
         gl={{ antialias: !isMobileViewport, alpha: false, powerPreference: 'high-performance' }}
-        dpr={isMobileViewport ? [1, 1.5] : [1, 2]}
+        dpr={isMobileViewport ? [1, 1.25] : [1, 2]}
         shadows={!isMobileViewport}
         frameloop={isCanvasActive ? 'always' : 'never'}
         performance={{ min: 0.5 }}

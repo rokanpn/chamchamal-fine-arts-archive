@@ -29,6 +29,80 @@ import {
 
 export type MediaType = 'image' | 'model3d' | 'audio' | 'video' | 'pdf';
 
+async function compressImageToWebP(
+  file: File,
+  maxDimension = 1600,
+  quality = 0.82,
+): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') {
+    return file;
+  }
+
+  try {
+    let sourceWidth = 0;
+    let sourceHeight = 0;
+    let drawSource: CanvasImageSource;
+    let cleanup: (() => void) | null = null;
+
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(file);
+      sourceWidth = bitmap.width;
+      sourceHeight = bitmap.height;
+      drawSource = bitmap;
+      cleanup = () => bitmap.close?.();
+    } else {
+      const imgUrl = URL.createObjectURL(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = imgUrl;
+      });
+      sourceWidth = img.naturalWidth || img.width;
+      sourceHeight = img.naturalHeight || img.height;
+      drawSource = img;
+      cleanup = () => URL.revokeObjectURL(imgUrl);
+    }
+
+    if (!sourceWidth || !sourceHeight) {
+      cleanup?.();
+      return file;
+    }
+
+    const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+    const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
+    const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      cleanup?.();
+      return file;
+    }
+
+    ctx.drawImage(drawSource, 0, 0, targetWidth, targetHeight);
+    cleanup?.();
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/webp', quality),
+    );
+
+    if (!blob || (blob.size >= file.size && file.type === 'image/webp' && scale === 1)) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^/.]+$/, '') || 'artwork-image';
+    return new File([blob], `${baseName}.webp`, {
+      type: 'image/webp',
+      lastModified: Date.now(),
+    });
+  } catch {
+    return file;
+  }
+}
+
 interface FileUploadDropzoneProps {
   mediaType: MediaType;
   value: string;
@@ -148,7 +222,16 @@ export function FileUploadDropzone({
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const file = files[0];
+    const rawFile = files[0];
+    setIsProcessing(true);
+    setUploadProgress(5);
+    setUploadError(null);
+
+    // Resize & convert uploaded images to lightweight WebP (~100-250KB) before preview/upload
+    const file =
+      mediaType === 'image'
+        ? await compressImageToWebP(rawFile, 1600, 0.82)
+        : rawFile;
 
     // 1. Immediately create local blob URL for instant zero-latency preview
     if (localBlobRef.current) {
@@ -159,9 +242,6 @@ export function FileUploadDropzone({
     setLocalPreviewUrl(objectUrl);
     setFileName(file.name);
     setFileSize(file.size);
-    setUploadError(null);
-    setIsProcessing(true);
-    setUploadProgress(5);
     onLocalPreviewChange?.(objectUrl);
 
     try {

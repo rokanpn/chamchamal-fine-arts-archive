@@ -66,9 +66,13 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
     }
   }, [isHome, markComplete]);
 
-  // Configure video playback rate & autoplay whenever splash is visible
+  // Configure video playback rate & autoplay whenever splash is visible, with a hard 1.5s max cap
   useEffect(() => {
     if (!isVisible) return;
+
+    const maxTimer = window.setTimeout(() => {
+      dismissSplash();
+    }, 1500);
 
     const videoEl = videoRef.current;
     if (videoEl) {
@@ -81,11 +85,15 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
       const playPromise = videoEl.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
-          // Ignore autoplay restriction errors; user can dismiss with Skip button
+          // Ignore autoplay restriction errors; 1.5s cap or Skip button dismisses splash
         });
       }
     }
-  }, [isVisible]);
+
+    return () => {
+      window.clearTimeout(maxTimer);
+    };
+  }, [isVisible, dismissSplash]);
 
   // Lock body and html scroll while splash screen is active
   useEffect(() => {

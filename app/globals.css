@@ -107,7 +107,7 @@
 
   /* Soft iOS Frosted Glass Surface Helpers */
   .glass-surface {
-    @apply backdrop-blur-sm md:backdrop-blur-2xl bg-white/75 md:bg-white/60 dark:bg-[#131832]/80 md:dark:bg-[#131832]/55 border border-white/60 dark:border-white/15 shadow-glass-card dark:shadow-glass-dark;
+    @apply bg-white/95 md:bg-white/60 dark:bg-[#131832]/95 md:dark:bg-[#131832]/55 md:backdrop-blur-2xl border border-white/60 dark:border-white/15 shadow-glass-card dark:shadow-glass-dark;
   }
 
   /* PWA safe area insets */

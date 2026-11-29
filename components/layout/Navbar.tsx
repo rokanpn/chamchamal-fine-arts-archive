@@ -106,7 +106,7 @@ export function Navbar() {
       {/* Premium Soft iOS Glassmorphism Navigation Capsule */}
       <nav
         aria-label="Main Navigation"
-        className={`relative flex items-center justify-between h-13 sm:h-14 md:h-16 px-2.5 sm:px-5 py-1.5 sm:py-2.5 rounded-full backdrop-blur-2xl transition-all duration-500 ${
+        className={`relative flex items-center justify-between h-13 sm:h-14 md:h-16 px-2.5 sm:px-5 py-1.5 sm:py-2.5 rounded-full md:backdrop-blur-2xl transition-all duration-500 ${
           scrolled
             ? 'bg-white/70 dark:bg-[#11162E]/75 border border-white/70 dark:border-indigo-300/20 shadow-glass-nav dark:shadow-glass-dark'
             : 'bg-white/60 dark:bg-[#11162E]/60 border border-white/60 dark:border-white/15 shadow-glass-card dark:shadow-glass-dark'
@@ -183,7 +183,7 @@ export function Navbar() {
         </a>
 
         {/* 3. Center: Interactive Navigation Anchors (Desktop) */}
-        <div className="hidden lg:flex items-center gap-1 px-2 py-1 rounded-full bg-white/45 dark:bg-[#171E3E]/55 border border-white/60 dark:border-white/10 backdrop-blur-xl shadow-inner-glow">
+        <div className="hidden lg:flex items-center gap-1 px-2 py-1 rounded-full bg-white/45 dark:bg-[#171E3E]/55 border border-white/60 dark:border-white/10 md:backdrop-blur-xl shadow-inner-glow">
           {navLinks.map((link) => {
             const Icon = link.icon;
             const isPendingNav = navigatingHref === link.href;
@@ -249,7 +249,7 @@ export function Navbar() {
           <div
             role="radiogroup"
             aria-label="Language and Direction Selector"
-            className="relative hidden sm:flex items-center p-1 rounded-full bg-white/50 dark:bg-[#171E3E]/60 border border-white/60 dark:border-white/15 backdrop-blur-xl shadow-glass-pill"
+            className="relative hidden sm:flex items-center p-1 rounded-full bg-white/50 dark:bg-[#171E3E]/60 border border-white/60 dark:border-white/15 md:backdrop-blur-xl shadow-glass-pill"
           >
             <div className="sr-only">Current Language: {locale}</div>
 
@@ -296,7 +296,7 @@ export function Navbar() {
             onClick={toggleTheme}
             aria-label={isDark ? 'گۆڕین بۆ دۆخی ڕۆژ (Light Mode)' : 'گۆڕین بۆ دۆخی شەو (Dark Mode)'}
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="relative p-1.5 sm:p-2.5 rounded-full bg-white/55 dark:bg-white/[0.06] hover:bg-white/80 dark:hover:bg-white/15 border border-white/60 dark:border-white/15 text-slate-700 dark:text-indigo-100 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all duration-300 shadow-sm focus:outline-none cursor-pointer active:scale-95 group shrink-0 backdrop-blur-xl"
+            className="relative p-1.5 sm:p-2.5 rounded-full bg-white/55 dark:bg-white/[0.06] hover:bg-white/80 dark:hover:bg-white/15 border border-white/60 dark:border-white/15 text-slate-700 dark:text-indigo-100 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all duration-300 shadow-sm focus:outline-none cursor-pointer active:scale-95 group shrink-0 md:backdrop-blur-xl"
           >
             <span className="sr-only">Toggle theme</span>
             <AnimatePresence mode="wait" initial={false}>
@@ -328,7 +328,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-1.5 sm:p-2 rounded-full bg-white/55 dark:bg-white/[0.06] hover:bg-white/80 dark:hover:bg-white/15 active:scale-95 border border-white/60 dark:border-white/15 text-slate-700 dark:text-indigo-100 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all focus:outline-none cursor-pointer backdrop-blur-xl"
+            className="lg:hidden p-1.5 sm:p-2 rounded-full bg-white/55 dark:bg-white/[0.06] hover:bg-white/80 dark:hover:bg-white/15 active:scale-95 border border-white/60 dark:border-white/15 text-slate-700 dark:text-indigo-100 hover:text-indigo-600 dark:hover:text-indigo-300 transition-all focus:outline-none cursor-pointer md:backdrop-blur-xl"
             aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
             aria-expanded={mobileMenuOpen}
           >
