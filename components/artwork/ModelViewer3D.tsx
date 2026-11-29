@@ -1,18 +1,17 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SafeImage } from '@/components/ui/SafeImage';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useLanguage } from '@/context/LanguageContext';
-import { 
-  RotateCw, 
-  RotateCcw, 
-  Box, 
-  Layers, 
-  Maximize2, 
-  Smartphone, 
-  Sparkles, 
-  RefreshCw 
+import {
+  RotateCw,
+  Box,
+  Maximize2,
+  Minimize2,
+  X,
+  Smartphone,
+  RefreshCw,
 } from 'lucide-react';
 import { withCacheBust } from '@/lib/cacheBust';
 import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
@@ -32,11 +31,13 @@ export function ModelViewer3D({
   vertices = '380,000 Vertices',
   polygons = '760,000 Polygons',
 }: ModelViewer3DProps) {
-  const { locale, isRTL } = useLanguage();
+  const { locale } = useLanguage();
   const [isLoaded, setIsLoaded] = useState(false);
   const [isModuleReady, setIsModuleReady] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const viewerRef = useRef<any>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setIsLoaded(false);
@@ -59,28 +60,70 @@ export function ModelViewer3D({
     };
   }, []);
 
-  const lockTargetToMeshCenter = useCallback((el: any) => {
-    if (!el) return;
-    if (typeof el.getBoundingBoxCenter === 'function') {
-      const center = el.getBoundingBoxCenter();
-      if (
-        center &&
-        Number.isFinite(center.x) &&
-        Number.isFinite(center.y) &&
-        Number.isFinite(center.z)
-      ) {
-        el.cameraTarget = `${center.x}m ${center.y}m ${center.z}m`;
+  // Sync native fullscreen exits (Esc / Android back) and lock body scroll while CSS fullscreen is open
+  useEffect(() => {
+    const handleFsChange = () => {
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
       }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false);
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFsChange);
+    window.addEventListener('keydown', handleKeyDown);
+
+    const prevOverflow = document.body.style.overflow;
+    if (isFullscreen) {
+      document.body.style.overflow = 'hidden';
     }
-    el.fieldOfView = 'auto';
-    el.jumpCameraToGoal?.();
-  }, []);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullscreen]);
 
   const handleResetCamera = () => {
     const el = viewerRef.current;
     if (el) {
-      el.cameraOrbit = '0deg 75deg 105%';
-      lockTargetToMeshCenter(el);
+      el.cameraOrbit = 'auto auto auto';
+      el.cameraTarget = 'auto auto auto';
+      el.fieldOfView = 'auto';
+      el.jumpCameraToGoal?.();
+    }
+  };
+
+  const handleToggleFullscreen = async () => {
+    const nextState = !isFullscreen;
+    setIsFullscreen(nextState);
+
+    if (nextState) {
+      try {
+        if (
+          containerRef.current &&
+          typeof containerRef.current.requestFullscreen === 'function'
+        ) {
+          await containerRef.current.requestFullscreen();
+        }
+      } catch {
+        // iOS Safari & some mobile browsers don't support requestFullscreen on div; CSS overlay handles it
+      }
+    } else {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+        }
+      } catch {
+        // ignore
+      }
     }
   };
 
@@ -102,23 +145,6 @@ export function ModelViewer3D({
     return withCacheBust(normalized);
   })();
 
-  // Lock camera target directly to actual geometry bounding box center on model load
-  useEffect(() => {
-    const el = viewerRef.current;
-    if (!isModuleReady || !directModelUrl || !el) return;
-
-    const handleLoad = () => {
-      setIsLoaded(true);
-      el.cameraOrbit = '0deg 75deg 105%';
-      lockTargetToMeshCenter(el);
-    };
-
-    el.addEventListener('load', handleLoad);
-    return () => {
-      el.removeEventListener('load', handleLoad);
-    };
-  }, [isModuleReady, directModelUrl, lockTargetToMeshCenter]);
-
   const handleToggleAutoRotate = () => {
     setAutoRotate((prev) => !prev);
   };
@@ -130,7 +156,14 @@ export function ModelViewer3D({
   };
 
   return (
-    <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] md:aspect-[16/9] max-h-[580px] rounded-3xl bg-gradient-to-b from-[#131317] via-obsidian-surface to-obsidian border border-museum-border overflow-hidden shadow-art-card flex items-center justify-center">
+    <div
+      ref={containerRef}
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-[9999] w-screen h-screen bg-black overflow-hidden flex items-center justify-center'
+          : 'relative w-full aspect-[4/3] sm:aspect-[16/10] md:aspect-[16/9] max-h-[580px] rounded-3xl bg-gradient-to-b from-[#131317] via-obsidian-surface to-obsidian border border-museum-border overflow-hidden shadow-art-card flex items-center justify-center'
+      }
+    >
       {/* Museum Overhead Spotlight Radial Gradient */}
       <div className="absolute inset-0 bg-radial-vignette pointer-events-none z-10" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-1/2 bg-gold/10 blur-[100px] pointer-events-none z-10" />
@@ -151,9 +184,8 @@ export function ModelViewer3D({
           camera-controls
           disable-pan
           bounds="tight"
-          field-of-view="auto"
-          min-camera-orbit="auto auto 80%"
-          max-camera-orbit="auto auto 250%"
+          camera-orbit="auto auto auto"
+          camera-target="auto auto auto"
           shadow-intensity="0.85"
           shadow-softness="1.0"
           environment-image="neutral"
@@ -162,14 +194,15 @@ export function ModelViewer3D({
           ar-modes="scene-viewer webxr quick-look"
           ar-scale="auto"
           ar-placement="floor"
-          touch-action="pan-y"
+          touch-action="none"
+          onLoad={() => setIsLoaded(true)}
           style={{ width: '100%', height: '100%', backgroundColor: 'transparent' }}
           className="relative z-20 cursor-grab active:cursor-grabbing focus:outline-none"
         >
           {/* Custom AR Slot Button for mobile devices */}
           <button
             slot="ar-button"
-            className="hidden" // We use our luxury bespoke UI button below
+            className="hidden"
           />
         </model-viewer>
       ) : (
@@ -189,33 +222,66 @@ export function ModelViewer3D({
           <div className="relative z-20 flex flex-col items-center gap-3">
             <div className="w-10 h-10 rounded-full border-2 border-gold/30 border-t-gold animate-spin" />
             <span className="text-xs text-gold font-medium font-serif tracking-wider">
-              {locale === 'ckb' ? 'ئامادەکردنی مۆدێلی ۳D...' : locale === 'ar' ? 'تهيئة المجسم ثلاثي الأبعاد...' : 'Initializing 3D Mesh...'}
+              {locale === 'ckb'
+                ? 'ئامادەکردنی مۆدێلی ۳D...'
+                : locale === 'ar'
+                ? 'تهيئة المجسم ثلاثي الأبعاد...'
+                : 'Initializing 3D Mesh...'}
             </span>
           </div>
         </div>
       )}
 
-      {/* Top Floating Curatorial Metric Ribbon */}
-      <div className="absolute top-4 inset-x-4 z-30 flex items-center justify-between pointer-events-none">
+      {/* Top Floating Curatorial Metric Ribbon + Fullscreen / Close Controls */}
+      <div className="absolute top-4 inset-x-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-gold/30 shadow-glass-pill pointer-events-auto">
           <Box className="w-4 h-4 text-gold animate-spin-slow" />
           <span className="text-[11px] font-semibold text-gold-shimmer">
-            {locale === 'ckb' ? 'سکانی ۳D فۆتۆگرامەتری' : locale === 'ar' ? 'مسح ثلاثي الأبعاد عالي الدقة' : '3D Photogrammetry Model'}
+            {locale === 'ckb'
+              ? 'سکانی ۳D فۆتۆگرامەتری'
+              : locale === 'ar'
+              ? 'مسح ثلاثي الأبعاد عالي الدقة'
+              : '3D Photogrammetry Model'}
           </span>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 text-[11px] text-museum-secondary font-mono pointer-events-auto">
-          <span>{vertices}</span>
-          <span className="text-gold">•</span>
-          <span>{polygons}</span>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 text-[11px] text-museum-secondary font-mono">
+            <span>{vertices}</span>
+            <span className="text-gold">•</span>
+            <span>{polygons}</span>
+          </div>
+
+          {isFullscreen ? (
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              title={locale === 'ckb' ? 'داخستنی شاشەی تەواو' : 'Exit Fullscreen'}
+              aria-label="Close Fullscreen"
+              className="p-2.5 rounded-full bg-black/75 hover:bg-black text-white border border-white/25 shadow-lg transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              title={locale === 'ckb' ? 'شاشەی تەواو' : 'Fullscreen'}
+              aria-label="Enter Fullscreen"
+              className="p-2 rounded-full bg-black/60 hover:bg-black/80 text-parchment border border-white/20 shadow-glass-pill transition-colors cursor-pointer"
+            >
+              <Maximize2 className="w-4 h-4 text-gold" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Bottom Floating Control Bar */}
       <div className="absolute bottom-4 inset-x-4 z-30 flex items-center justify-between gap-3 pointer-events-none">
-        {/* Camera and Turntable Controls */}
+        {/* Camera, Turntable & Fullscreen Controls */}
         <div className="flex items-center gap-2 p-1.5 rounded-full bg-obsidian-elevated/85 backdrop-blur-2xl border border-museum-border shadow-glass-nav pointer-events-auto">
           <button
+            type="button"
             onClick={handleToggleAutoRotate}
             title={autoRotate ? 'Pause Rotation' : 'Start Rotation'}
             className={`p-2 rounded-full transition-colors ${
@@ -228,16 +294,31 @@ export function ModelViewer3D({
           </button>
 
           <button
+            type="button"
             onClick={handleResetCamera}
             title="Reset Camera Angle"
             className="p-2 rounded-full text-museum-secondary hover:text-parchment hover:bg-white/5 transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
+
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            className="p-2 rounded-full text-museum-secondary hover:text-parchment hover:bg-white/5 transition-colors"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-4 h-4 text-gold" />
+            ) : (
+              <Maximize2 className="w-4 h-4" />
+            )}
+          </button>
         </div>
 
         {/* Prominent Floating AR Launch Button */}
         <motion.button
+          type="button"
           whileTap={{ scale: 0.94 }}
           whileHover={{ scale: 1.04 }}
           onClick={handleActivateAR}

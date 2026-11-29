@@ -7,7 +7,7 @@ import { BottomNav } from './BottomNav';
 import { AmbientBackground } from '../ui/AmbientBackground';
 import { ServiceWorkerRegister } from '../pwa/ServiceWorkerRegister';
 import { OfflineBanner } from '../pwa/OfflineBanner';
-import { PWAInstallModal } from '../pwa/PWAInstallModal';
+import { InstallPrompt } from '../pwa/InstallPrompt';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface AppShellProps {
@@ -78,8 +78,8 @@ export function AppShell({ children }: AppShellProps) {
           {children}
         </main>
 
-        {/* Aqua/Cyan PWA Install Modal (Hidden on 3D Virtual Tour & Admin) */}
-        {!hidePublicChrome && <PWAInstallModal />}
+        {/* Mobile PWA Install Prompt (Hidden on 3D Virtual Tour & Admin) */}
+        {!hidePublicChrome && <InstallPrompt />}
 
         {/* Refined Museum Curatorial Footer (Hidden on 3D Virtual Tour & Admin) */}
         {!hidePublicChrome && (
