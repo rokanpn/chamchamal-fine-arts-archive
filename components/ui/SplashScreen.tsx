@@ -17,6 +17,19 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
   const [isVisible, setIsVisible] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const completedRef = useRef(false);
+  const initialFallbackTimerRef = useRef<number | null>(null);
+  const maxSafetyTimerRef = useRef<number | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (initialFallbackTimerRef.current !== null) {
+      window.clearTimeout(initialFallbackTimerRef.current);
+      initialFallbackTimerRef.current = null;
+    }
+    if (maxSafetyTimerRef.current !== null) {
+      window.clearTimeout(maxSafetyTimerRef.current);
+      maxSafetyTimerRef.current = null;
+    }
+  }, []);
 
   const markComplete = useCallback(() => {
     if (completedRef.current) return;
@@ -36,9 +49,10 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
   }, [onSplashComplete]);
 
   const dismissSplash = useCallback(() => {
+    clearTimers();
     setIsVisible(false);
     markComplete();
-  }, [markComplete]);
+  }, [clearTimers, markComplete]);
 
   // Show splash ONLY once per browser session on the homepage ('/')
   useEffect(() => {
@@ -66,13 +80,17 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
     }
   }, [isHome, markComplete]);
 
-  // Configure video playback rate & autoplay whenever splash is visible, with a 4.5s safety fallback timeout
+  // Start 4s autoplay/load fallback + 10s safety cap; clear initial fallback once playback begins
   useEffect(() => {
     if (!isVisible) return;
 
-    const maxTimer = window.setTimeout(() => {
+    clearTimers();
+    initialFallbackTimerRef.current = window.setTimeout(() => {
       dismissSplash();
-    }, 4500);
+    }, 4000);
+    maxSafetyTimerRef.current = window.setTimeout(() => {
+      dismissSplash();
+    }, 10000);
 
     const videoEl = videoRef.current;
     if (videoEl) {
@@ -85,15 +103,15 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
       const playPromise = videoEl.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
-          // Ignore autoplay restriction errors; 4.5s fallback or Skip button dismisses splash
+          // Ignore autoplay restriction errors; 4s fallback or Skip button dismisses splash
         });
       }
     }
 
     return () => {
-      window.clearTimeout(maxTimer);
+      clearTimers();
     };
-  }, [isVisible, dismissSplash]);
+  }, [isVisible, clearTimers, dismissSplash]);
 
   // Lock body and html scroll while splash screen is active
   useEffect(() => {
@@ -124,6 +142,25 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
     }
   }, []);
 
+  const clearInitialFallback = useCallback(() => {
+    if (initialFallbackTimerRef.current !== null) {
+      window.clearTimeout(initialFallbackTimerRef.current);
+      initialFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const handleVideoPlaying = useCallback(() => {
+    applyPlaybackRate();
+    clearInitialFallback();
+  }, [applyPlaybackRate, clearInitialFallback]);
+
+  const handleVideoTimeUpdate = useCallback(() => {
+    const videoEl = videoRef.current;
+    if (videoEl && videoEl.currentTime > 0.1) {
+      clearInitialFallback();
+    }
+  }, [clearInitialFallback]);
+
   if (!isHome) return null;
 
   return (
@@ -151,7 +188,8 @@ export function SplashScreen({ onSplashComplete }: SplashScreenProps = {}) {
             preload="auto"
             disablePictureInPicture
             onLoadedMetadata={applyPlaybackRate}
-            onPlaying={applyPlaybackRate}
+            onPlaying={handleVideoPlaying}
+            onTimeUpdate={handleVideoTimeUpdate}
             onEnded={dismissSplash}
             onError={dismissSplash}
             style={{ transform: 'translateZ(0)', willChange: 'opacity' }}
