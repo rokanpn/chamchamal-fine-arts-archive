@@ -239,12 +239,8 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
       </section>
 
       {/* 3. The Artist Statement: "The Masterpiece Quote" Editorial Block */}
-      <motion.section
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.7 }}
-        className="relative p-5 sm:p-10 md:p-14 rounded-3xl backdrop-blur-2xl bg-gradient-to-br from-gold/[0.07] via-obsidian-surface/90 to-obsidian border border-gold/25 shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden group print:border-black print:text-black"
+      <section
+        className="relative p-5 sm:p-10 md:p-14 rounded-3xl md:backdrop-blur-2xl bg-gradient-to-br from-gold/[0.07] via-obsidian-surface/90 to-obsidian border border-gold/25 shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden group print:border-black print:text-black"
       >
         {/* Specular line & ambient glow */}
         <div className="absolute inset-x-12 top-0 h-[1px] bg-gradient-to-r from-transparent via-gold/40 to-transparent pointer-events-none print:hidden" />
@@ -293,15 +289,11 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
             <span className="text-gold/80 font-mono">Chamchamal Fine Arts Archive</span>
           </div>
         </div>
-      </motion.section>
+      </section>
 
       {/* 4. Biography: "The Academic Dossier" Curatorial Panel */}
-      <motion.section
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.7, delay: 0.1 }}
-        className="relative p-8 sm:p-10 rounded-3xl bg-white/[0.02] border-s-4 border-s-gold border-y border-e border-white/5 backdrop-blur-xl shadow-art-card overflow-hidden group print:border-black print:text-black"
+      <section
+        className="relative p-8 sm:p-10 rounded-3xl bg-white/[0.04] border-s-4 border-s-gold border-y border-e border-white/5 md:backdrop-blur-xl shadow-art-card overflow-hidden group print:border-black print:text-black"
       >
         {/* Subtle background academic watermark */}
         <div className="absolute top-0 end-0 p-6 pointer-events-none opacity-5 group-hover:opacity-10 transition-opacity print:hidden">
@@ -373,7 +365,7 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
             <span className="text-parchment-muted font-mono text-[11px] truncate">CFA-{student.id.toUpperCase()}</span>
           </div>
         </div>
-      </motion.section>
+      </section>
 
       {/* 5. Awards & Certificates: "The Prestige Showcase" */}
       {normalizedAwards.length > 0 && (
@@ -414,12 +406,8 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
           {/* 3D-Lift Card Grid with Staggered Framer Motion entrance */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
             {normalizedAwards.map((award, index) => (
-              <motion.div
+              <div
                 key={award.id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
                 className="relative p-7 sm:p-8 rounded-3xl bg-gradient-to-b from-white/[0.04] to-transparent border border-white/10 hover:border-gold/40 shadow-art-card hover:shadow-[0_15px_40px_rgba(212,175,55,0.18)] transition-all duration-500 hover:-translate-y-2 flex flex-col justify-between gap-5 group overflow-hidden"
               >
                 {/* Soft Glowing Watermark Medal in Background */}
@@ -467,7 +455,7 @@ export function StudentDetailClient({ student }: StudentDetailClientProps) {
                   </span>
                   <span className="text-white/30">#CHAM-{String(index + 1).padStart(2, '0')}</span>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </section>

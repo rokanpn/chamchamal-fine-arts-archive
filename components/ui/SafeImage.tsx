@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useResolvedMediaUrl } from '@/hooks/useResolvedMediaUrl';
 import { withCacheBust } from '@/lib/cacheBust';
 
@@ -14,11 +14,9 @@ export interface SafeImageProps extends React.ImgHTMLAttributes<HTMLImageElement
 }
 
 /**
- * SafeImage: Universal Image component replacing Next.js <Image> for dynamic/user-uploaded media.
- * - Resolves idb:// IndexedDB references into temporary blob: URLs with automatic memory cleanup.
- * - Eliminates Next.js "unconfigured host" crashes for custom or external image URLs.
- * - Eliminates "invalid protocol" crashes when idb:// is passed to next/image.
- * - Supports fill layout, eager priority loading, and graceful error fallbacks.
+ * SafeImage: Universal Image component for archive media.
+ * - Resolves media URLs cleanly through useResolvedMediaUrl.
+ * - Displays an animated skeleton shimmer while loading and fades in smoothly onLoad.
  */
 export function SafeImage({
   src,
@@ -29,6 +27,7 @@ export function SafeImage({
   className = '',
   style,
   onError,
+  onLoad,
   sizes,
   ...props
 }: SafeImageProps) {
@@ -40,9 +39,29 @@ export function SafeImage({
     : (resolvedUrl || src || fallbackSrc);
   const effectiveSrc = isIdb ? rawTarget : withCacheBust(rawTarget);
 
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    setIsLoaded(false);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setIsLoaded(true);
+    }
+  }, [effectiveSrc]);
+
+  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+    setIsLoaded(true);
+    if (onLoad) {
+      onLoad(e);
+    }
+  };
+
   const handleError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
     if (fallbackSrc && e.currentTarget.src !== fallbackSrc) {
       e.currentTarget.src = fallbackSrc;
+    } else {
+      setIsLoaded(true);
     }
     if (onError) {
       onError(e);
@@ -52,29 +71,53 @@ export function SafeImage({
   if (fill) {
     const defaultFit = className.includes('object-') ? '' : 'object-cover';
     return (
-      <img
-        src={effectiveSrc}
-        alt={alt}
-        className={`absolute inset-0 w-full h-full ${defaultFit} ${className}`.trim()}
-        style={style}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
-        onError={handleError}
-        {...props}
-      />
+      <>
+        {!isLoaded && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 animate-pulse bg-slate-800/60 dark:bg-slate-800/80"
+          />
+        )}
+        <img
+          ref={imgRef}
+          src={effectiveSrc}
+          alt={alt}
+          className={`absolute inset-0 w-full h-full ${defaultFit} transition-opacity duration-300 ${
+            isLoaded ? 'opacity-100' : 'opacity-0'
+          } ${className}`.trim()}
+          style={style}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          onLoad={handleLoad}
+          onError={handleError}
+          {...props}
+        />
+      </>
     );
   }
 
   return (
-    <img
-      src={effectiveSrc}
-      alt={alt}
-      className={className}
-      style={style}
-      loading={priority ? 'eager' : 'lazy'}
-      decoding="async"
-      onError={handleError}
-      {...props}
-    />
+    <span className="relative inline-block overflow-hidden">
+      {!isLoaded && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 animate-pulse bg-slate-800/60 dark:bg-slate-800/80"
+        />
+      )}
+      <img
+        ref={imgRef}
+        src={effectiveSrc}
+        alt={alt}
+        className={`transition-opacity duration-300 ${
+          isLoaded ? 'opacity-100' : 'opacity-0'
+        } ${className}`.trim()}
+        style={style}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        onLoad={handleLoad}
+        onError={handleError}
+        {...props}
+      />
+    </span>
   );
 }

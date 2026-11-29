@@ -3,9 +3,11 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { SafeImage } from '@/components/ui/SafeImage';
-import { motion, AnimatePresence } from 'framer-motion';
-import { StudentArtist, STUDENTS_DATA } from '@/data/students';
+import { motion } from 'framer-motion';
+import { STUDENTS_DATA } from '@/data/students';
 import { ARTWORKS_DATA } from '@/data/artworks';
+import { useArchive } from '@/context/ArchiveContext';
+import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
 import { useLanguage } from '@/context/LanguageContext';
 import { 
   GraduationCap, 
@@ -19,7 +21,11 @@ import {
 
 export function StudentsIndexClient() {
   const { locale, isRTL } = useLanguage();
+  const { students: archiveStudents, artworks: archiveArtworks } = useArchive();
   const [selectedDept, setSelectedDept] = useState<string>('all');
+
+  const allStudents = archiveStudents.length > 0 ? archiveStudents : STUDENTS_DATA;
+  const allArtworks = archiveArtworks.length > 0 ? archiveArtworks : ARTWORKS_DATA;
 
   const departments = useMemo(() => {
     return [
@@ -31,8 +37,8 @@ export function StudentsIndexClient() {
   }, []);
 
   const filteredStudents = useMemo(() => {
-    if (selectedDept === 'all') return STUDENTS_DATA;
-    return STUDENTS_DATA.filter((s) => {
+    if (selectedDept === 'all') return allStudents;
+    return allStudents.filter((s) => {
       const deptEn = (s?.department?.en || '').toLowerCase();
       const deptCkb = (s?.department?.ckb || '').toLowerCase();
       if (selectedDept === 'painting') return deptEn.includes('painting') || deptCkb.includes('شێوەکاری');
@@ -40,7 +46,7 @@ export function StudentsIndexClient() {
       if (selectedDept === 'ceramics') return deptEn.includes('ceramic') || deptCkb.includes('سیرامیک');
       return true;
     });
-  }, [selectedDept]);
+  }, [allStudents, selectedDept]);
 
   return (
     <div className="flex flex-col gap-8 sm:gap-14 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12 safe-bottom">
@@ -117,32 +123,32 @@ export function StudentsIndexClient() {
       </section>
 
       {/* Student Cards Grid */}
-      <motion.div
-        layout
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 w-full"
-      >
-        <AnimatePresence mode="popLayout">
-          {filteredStudents.map((student, idx) => {
-            const name = student?.fullName?.[locale] || student?.fullName?.ckb || student?.fullName?.en || '';
-            const dept = student?.department?.[locale] || student?.department?.ckb || student?.department?.en || '';
-            const cohort = student?.cohort?.[locale] || student?.cohort?.ckb || student?.cohort?.en || '';
-            const statement = student?.statement?.[locale] || student?.statement?.ckb || student?.statement?.en || '';
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 w-full">
+        {filteredStudents.map((student) => {
+          const name = student?.fullName?.[locale] || student?.fullName?.ckb || student?.fullName?.en || '';
+          const dept = student?.department?.[locale] || student?.department?.ckb || student?.department?.en || '';
+          const cohort = student?.cohort?.[locale] || student?.cohort?.ckb || student?.cohort?.en || '';
+          const statement = student?.statement?.[locale] || student?.statement?.ckb || student?.statement?.en || '';
 
-            // Student artworks
-            const studentArtworks = ARTWORKS_DATA.filter((a) =>
-              student.artworkSlugs.includes(a.slug)
-            );
+          // Resolve student artworks from live archive and filter strictly to valid image URLs
+          const studentArtworks = allArtworks
+            .filter(
+              (a) =>
+                (Array.isArray(student.artworkSlugs) && student.artworkSlugs.includes(a.slug)) ||
+                a.artistId === student.id ||
+                a.artistId === student.slug,
+            )
+            .map((art) => ({
+              ...art,
+              resolvedThumb: toSameOriginMediaUrl(art.imageUrl || art.thumbnailUrl),
+            }))
+            .filter((art) => Boolean(art.resolvedThumb));
 
-            return (
-              <motion.div
-                key={student.id}
-                layout
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.5, delay: (idx % 3) * 0.1 }}
-                className="group relative min-w-0 rounded-2xl sm:rounded-3xl bg-white/60 dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark p-4 sm:p-6 flex flex-col justify-between overflow-hidden md:backdrop-blur-2xl transition-all duration-300"
-              >
+          return (
+            <div
+              key={student.id}
+              className="group relative min-w-0 rounded-2xl sm:rounded-3xl bg-white/95 md:bg-white/60 dark:bg-[#131834]/95 md:dark:bg-[#131834]/55 border border-white/65 dark:border-white/15 hover:border-indigo-400/50 dark:hover:border-indigo-300/40 shadow-glass-card hover:shadow-glass-card-hover dark:shadow-glass-dark p-4 sm:p-6 flex flex-col justify-between overflow-hidden md:backdrop-blur-2xl transition-all duration-300"
+            >
                 {/* Top Specular Line */}
                 <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
 
@@ -189,18 +195,19 @@ export function StudentsIndexClient() {
                           : `Archived Masterworks (${studentArtworks.length}):`}
                       </span>
 
-                      <div className="flex items-center gap-2">
-                        {studentArtworks.map((art) => (
+                      <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                        {studentArtworks.slice(0, 6).map((art) => (
                           <Link
                             key={art.id}
                             href={`/artworks/${art.slug}`}
-                            className="group/art relative w-12 h-12 rounded-xl overflow-hidden border border-white/10 hover:border-gold/50 transition-all shrink-0"
+                            className="group/art relative w-12 h-12 rounded-xl overflow-hidden border border-white/15 hover:border-gold/50 transition-all shrink-0 bg-slate-900/40"
                             title={art?.title?.[locale] || art?.title?.ckb || art?.title?.en || ''}
                           >
                             <SafeImage
-                              src={art.imageUrl}
+                              src={art.resolvedThumb}
                               alt={art?.title?.[locale] || art?.title?.ckb || art?.title?.en || ''}
                               fill
+                              fallbackSrc=""
                               className="object-cover group-hover/art:scale-110 transition-transform"
                             />
                           </Link>
@@ -220,11 +227,10 @@ export function StudentsIndexClient() {
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
-        </AnimatePresence>
-      </motion.div>
+      </div>
     </div>
   );
 }

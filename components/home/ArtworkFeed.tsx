@@ -101,8 +101,8 @@ export function ArtworkFeed() {
         </div>
       </div>
 
-      {/* 3-Column Mobile & Responsive Gallery Grid */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-6 lg:gap-8">
+      {/* 2-Column Mobile & Responsive Gallery Grid */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
         {visibleArtworks.map((artwork, idx) => (
           <div
             key={artwork.id}

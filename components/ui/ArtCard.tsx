@@ -58,11 +58,7 @@ export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardPr
   const categoryLabel = artwork?.categoryLabel?.[locale] || artwork?.categoryLabel?.ckb || artwork?.categoryLabel?.en || '';
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 35 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-50px' }}
-      transition={{ duration: 0.65, delay: (index % 4) * 0.1, ease: [0.21, 0.47, 0.32, 0.98] }}
+    <div
       style={{
         perspective: 1100,
         contentVisibility: 'auto',
@@ -109,20 +105,20 @@ export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardPr
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-indigo-950/10 to-transparent z-10" />
 
             {/* Top Floating Badges */}
-            <div className="absolute top-1 sm:top-2.5 inset-x-1 sm:inset-x-2.5 z-20 flex items-center justify-between pointer-events-none gap-0.5 sm:gap-1">
+            <div className="absolute top-2 inset-x-2 z-20 flex items-center justify-between pointer-events-none gap-1.5">
               {/* Category Pill */}
-              <span className="px-1 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[7px] sm:text-[9px] md:text-[10px] font-medium tracking-tight sm:tracking-wide bg-white/25 dark:bg-slate-950/60 text-white border border-white/30 dark:border-white/15 md:backdrop-blur-xl shadow-sm truncate max-w-[55%] sm:max-w-none">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium tracking-tight bg-slate-950/65 text-white border border-white/25 md:backdrop-blur-xl shadow-sm truncate min-w-0 max-w-[62%]">
                 {categoryLabel}
               </span>
 
               {/* 3D / AR Indicator Badge */}
               {artwork.has3DModel ? (
-                <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[7px] sm:text-[9px] md:text-[10px] font-bold tracking-wider bg-indigo-500/45 text-white border border-white/40 md:backdrop-blur-xl shadow-[0_0_14px_rgba(99,102,241,0.45)] shrink-0">
-                  <Box className="w-2 h-2 sm:w-3 sm:h-3 text-indigo-100 animate-spin-slow" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider bg-indigo-600/80 text-white border border-white/35 md:backdrop-blur-xl shadow-[0_0_12px_rgba(99,102,241,0.45)] shrink-0">
+                  <Box className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-indigo-100" />
                   <span>3D</span>
                 </span>
               ) : (
-                <span className="px-1 sm:px-1.5 py-0.2 rounded-full text-[7px] sm:text-[9px] md:text-[10px] text-white/90 font-mono bg-black/40 backdrop-blur-md border border-white/20 shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[10px] text-white/95 font-mono bg-black/55 border border-white/20 shrink-0">
                   {artwork.year}
                 </span>
               )}
@@ -183,6 +179,6 @@ export const ArtCard = React.memo(function ArtCard({ artwork, index }: ArtCardPr
           </div>
         </motion.div>
       </Link>
-    </motion.div>
+    </div>
   );
 });

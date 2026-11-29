@@ -149,12 +149,8 @@ export function RealTimeDashboard() {
       {/* ========================================================
           1. Continuous Organic Glass Capsule: Live Stats Banner
          ======================================================== */}
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.8 }}
-        className="relative w-full rounded-2xl sm:rounded-[2.5rem] md:rounded-[3rem] md:backdrop-blur-2xl bg-white/60 dark:bg-[#11162E]/60 border border-white/70 dark:border-indigo-300/20 shadow-glass-card dark:shadow-glass-dark p-4 sm:p-8 md:p-12 overflow-hidden flex flex-col gap-4 sm:gap-8"
+      <div
+        className="relative w-full rounded-2xl sm:rounded-[2.5rem] md:rounded-[3rem] md:backdrop-blur-2xl bg-white/95 md:bg-white/60 dark:bg-[#11162E]/95 md:dark:bg-[#11162E]/60 border border-white/70 dark:border-indigo-300/20 shadow-glass-card dark:shadow-glass-dark p-4 sm:p-8 md:p-12 overflow-hidden flex flex-col gap-4 sm:gap-8"
       >
         {/* Soft Ambient Radial Glow Behind Capsule */}
         <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/90 dark:via-indigo-300/40 to-transparent" />
@@ -262,7 +258,7 @@ export function RealTimeDashboard() {
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       {/* ========================================================
           2. Modern & Soft Departments Section (Minimalist & Elegant)
@@ -295,12 +291,8 @@ export function RealTimeDashboard() {
             const Icon = dept.icon;
             const isSelected = selectedDept === dept.id;
             return (
-              <motion.div
+              <div
                 key={dept.id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
                 className="h-full"
               >
                 <button
@@ -353,7 +345,7 @@ export function RealTimeDashboard() {
                     </h4>
                   </div>
                 </button>
-              </motion.div>
+              </div>
             );
           })}
         </div>

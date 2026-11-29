@@ -303,8 +303,8 @@ export function ArtworksDirectoryClient() {
         })}
       </div>
 
-      {/* Artworks Grid (3-Column Mobile) */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-6 lg:gap-8">
+      {/* Artworks Grid (2-Column Mobile, 3-4 Columns Tablet/Desktop) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
         {displayedArtworks.map((artwork, idx) => (
           <div key={artwork.id}>
             <ArtCard artwork={artwork} index={idx} />
