@@ -28,13 +28,31 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const SITE_URL = 'https://archive.chamchamal-arts.workers.dev';
+const SITE_TITLE = 'ئەرشیفی پەیمانگەی هونەرە جوانەکانی چەمچەماڵ';
+const SITE_DESCRIPTION =
+  'ئەرشیفی دیجیتاڵی و گەلەری سێ ڕەهەندی (3D) بۆ بەرهەمە هونەرییەکانی خوێندکاران و مامۆستایانی پەیمانگەی هونەرە جوانەکانی چەمچەماڵ.';
+
 // Museum Curatorial Metadata & PWA Inscription
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Chamchamal Fine Arts Institute Digital Archive | ئەرشیفی پەیمانگەی هونەرە جوانەکانی چەمچەماڵ',
-    template: '%s | Chamchamal Fine Arts Archive',
+    default: SITE_TITLE,
+    template: `%s | ${SITE_TITLE}`,
   },
-  description: 'The official digital archive, student biennial repository, and 3D photogrammetric artifact collection for Chamchamal Fine Arts Institute (پەیمانگەی هونەرە جوانەکانی چەمچەماڵ).',
+  description: SITE_DESCRIPTION,
+  keywords: [
+    'ئەرشیفی پەیمانگەی هونەرە جوانەکانی چەمچەماڵ',
+    'پەیمانگەی هونەرە جوانەکانی چەمچەماڵ',
+    'پەیمانگەی هونەرە جوانەكان چەمچەماڵ',
+    'هونەرەجوانەكانی چەمچەماڵ',
+    'هونەرەجوانەکانی چەمچەماڵ',
+    'هونەر چەمچەماڵ',
+    'ئەرشیفی هونەری چەمچەماڵ',
+    'Chamchamal Institute of Fine Arts Archive',
+    'Chamchamal Fine Arts',
+    'معهد الفنون الجميلة جمجمال',
+  ],
   applicationName: 'ئەرشیفی هونەرە جوانەکان',
   manifest: '/manifest.json',
   icons: {
@@ -57,15 +75,73 @@ export const metadata: Metadata = {
   formatDetection: {
     telephone: false,
   },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || '',
+  },
   openGraph: {
     type: 'website',
     locale: 'ckb_IQ',
     alternateLocale: ['ar_IQ', 'en_US'],
-    url: 'https://archive.chamchamal-finearts.edu.krd',
-    siteName: 'Chamchamal Fine Arts Institute Digital Archive',
-    title: 'Chamchamal Fine Arts Institute Digital Archive',
-    description: 'Documenting Kurdish contemporary fine arts, classical sculpture, and academic heritage.',
+    url: SITE_URL,
+    siteName: SITE_TITLE,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: '/icons/icon-512x512.png',
+        width: 512,
+        height: 512,
+        alt: SITE_TITLE,
+      },
+    ],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ['/icons/icon-512x512.png'],
+  },
+};
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'EducationalOrganization',
+      '@id': `${SITE_URL}/#organization`,
+      name: SITE_TITLE,
+      alternateName: [
+        'هونەرەجوانەكانی چەمچەماڵ',
+        'پەیمانگەی هونەرە جوانەكان چەمچەماڵ',
+        'هونەر چەمچەماڵ',
+        'Chamchamal Institute of Fine Arts',
+      ],
+      url: SITE_URL,
+      logo: `${SITE_URL}/icons/icon-512x512.png`,
+      description: SITE_DESCRIPTION,
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Chamchamal',
+        addressRegion: 'Sulaymaniyah',
+        addressCountry: 'IQ',
+      },
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: SITE_TITLE,
+      alternateName: [
+        'هونەرەجوانەكانی چەمچەماڵ',
+        'پەیمانگەی هونەرە جوانەكان چەمچەماڵ',
+        'هونەر چەمچەماڵ',
+        'Chamchamal Institute of Fine Arts',
+      ],
+      description: SITE_DESCRIPTION,
+      inLanguage: ['ckb', 'ar', 'en'],
+      publisher: { '@id': `${SITE_URL}/#organization` },
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -81,6 +157,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="bg-transparent text-parchment font-kurdish antialiased min-h-screen selection:bg-indigo-500/20 selection:text-indigo-900 dark:selection:bg-indigo-400/30 dark:selection:text-indigo-100">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <LanguageProvider>
             <ArchiveProvider>
