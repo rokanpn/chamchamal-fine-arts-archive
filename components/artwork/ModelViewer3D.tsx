@@ -1,6 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls, useGLTF } from '@react-three/drei';
+import * as THREE from 'three';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { motion } from 'framer-motion';
 import { useLanguage } from '@/context/LanguageContext';
@@ -12,9 +15,20 @@ import {
   X,
   Smartphone,
   RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { withCacheBust } from '@/lib/cacheBust';
 import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
+
+if (typeof window !== 'undefined') {
+  try {
+    useGLTF.setDecoderPath(
+      'https://www.gstatic.com/draco/versioned/decoders/1.5.5/',
+    );
+  } catch {
+    // ignore decoder init notice
+  }
+}
 
 interface ModelViewer3DProps {
   modelUrl: string;
@@ -22,6 +36,95 @@ interface ModelViewer3DProps {
   title: string;
   vertices?: string;
   polygons?: string;
+}
+
+class ViewerErrorBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn('[ModelViewer3D] GLB render error:', error);
+  }
+  render() {
+    if (this.state.hasError) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
+function NormalizedGLBModel({
+  url,
+  onReady,
+}: {
+  url: string;
+  onReady?: () => void;
+}) {
+  const { scene } = useGLTF(url, true, true);
+
+  const { clonedScene, uniformScale } = useMemo(() => {
+    const clone = scene.clone(true);
+
+    // Disable frustum culling on every mesh so photogrammetry scans never clip or flicker on rotation
+    clone.traverse((obj) => {
+      obj.frustumCulled = false;
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+      }
+    });
+
+    const box = new THREE.Box3().setFromObject(clone);
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+
+    clone.position.sub(center);
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const scale = maxDim > 0 ? 2.4 / maxDim : 1;
+
+    return { clonedScene: clone, uniformScale: scale };
+  }, [scene]);
+
+  useEffect(() => {
+    onReady?.();
+  }, [clonedScene, onReady]);
+
+  // Dispose cloned GPU resources cleanly on unmount
+  useEffect(() => {
+    return () => {
+      clonedScene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry?.dispose?.();
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : [mesh.material];
+        mats.forEach((mat) => {
+          if (!mat) return;
+          Object.values(mat).forEach((val) => {
+            if (val && typeof val === 'object' && 'isTexture' in val) {
+              (val as THREE.Texture).dispose?.();
+            }
+          });
+          mat.dispose?.();
+        });
+      });
+    };
+  }, [clonedScene]);
+
+  return (
+    <group scale={uniformScale}>
+      <primitive object={clonedScene} />
+    </group>
+  );
 }
 
 export function ModelViewer3D({
@@ -33,34 +136,33 @@ export function ModelViewer3D({
 }: ModelViewer3DProps) {
   const { locale } = useLanguage();
   const [isLoaded, setIsLoaded] = useState(false);
-  const [isModuleReady, setIsModuleReady] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const viewerRef = useRef<any>(null);
+  const controlsRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const directModelUrl = useMemo(() => {
+    const normalized = toSameOriginMediaUrl(modelUrl);
+    if (!normalized) return '';
+    if (
+      normalized.startsWith('http://') ||
+      normalized.startsWith('https://') ||
+      normalized.startsWith('blob:') ||
+      normalized.startsWith('data:')
+    ) {
+      return withCacheBust(normalized);
+    }
+    if (typeof window !== 'undefined' && normalized.startsWith('/')) {
+      return withCacheBust(`${window.location.origin}${normalized}`);
+    }
+    return withCacheBust(normalized);
+  }, [modelUrl]);
 
   useEffect(() => {
     setIsLoaded(false);
-  }, [modelUrl]);
+  }, [directModelUrl]);
 
-  // Safely import @google/model-viewer on the client only
-  useEffect(() => {
-    let mounted = true;
-    if (typeof window !== 'undefined') {
-      import('@google/model-viewer')
-        .then(() => {
-          if (mounted) setIsModuleReady(true);
-        })
-        .catch((err) => {
-          console.error('Failed to load @google/model-viewer', err);
-        });
-    }
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  // Sync native fullscreen exits (Esc / Android back) and lock body scroll while CSS fullscreen is open
+  // Sync native fullscreen exits (Esc / Android back) and lock body scroll while fullscreen is open
   useEffect(() => {
     const handleFsChange = () => {
       if (!document.fullscreenElement) {
@@ -92,12 +194,11 @@ export function ModelViewer3D({
   }, [isFullscreen]);
 
   const handleResetCamera = () => {
-    const el = viewerRef.current;
-    if (el) {
-      el.cameraOrbit = 'auto auto auto';
-      el.cameraTarget = 'auto auto auto';
-      el.fieldOfView = 'auto';
-      el.jumpCameraToGoal?.();
+    const controls = controlsRef.current;
+    if (controls) {
+      controls.target?.set(0, 0, 0);
+      controls.object?.position?.set(0, 0.3, 4.2);
+      controls.update?.();
     }
   };
 
@@ -114,7 +215,7 @@ export function ModelViewer3D({
           await containerRef.current.requestFullscreen();
         }
       } catch {
-        // iOS Safari & some mobile browsers don't support requestFullscreen on div; CSS overlay handles it
+        // iOS Safari & some mobile browsers rely on CSS fullscreen overlay
       }
     } else {
       try {
@@ -127,33 +228,63 @@ export function ModelViewer3D({
     }
   };
 
-  // Ensure <model-viewer> receives the direct public HTTPS R2 URL (required by Google Scene Viewer AR)
-  const directModelUrl = (() => {
-    const normalized = toSameOriginMediaUrl(modelUrl);
-    if (!normalized) return '';
-    if (
-      normalized.startsWith('http://') ||
-      normalized.startsWith('https://') ||
-      normalized.startsWith('blob:') ||
-      normalized.startsWith('data:')
-    ) {
-      return withCacheBust(normalized);
-    }
-    if (typeof window !== 'undefined' && normalized.startsWith('/')) {
-      return withCacheBust(`${window.location.origin}${normalized}`);
-    }
-    return withCacheBust(normalized);
-  })();
-
   const handleToggleAutoRotate = () => {
     setAutoRotate((prev) => !prev);
   };
 
   const handleActivateAR = () => {
-    if (viewerRef.current && typeof viewerRef.current.activateAR === 'function') {
-      viewerRef.current.activateAR();
+    if (!directModelUrl || typeof window === 'undefined') return;
+    const ua = window.navigator.userAgent.toLowerCase();
+    const isAndroid = /android/.test(ua);
+
+    if (isAndroid) {
+      const intentUrl = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(
+        directModelUrl,
+      )}&mode=ar_preferred#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;end;`;
+      window.location.href = intentUrl;
+      return;
     }
+
+    // iOS / Desktop fallback
+    window.open(directModelUrl, '_blank', 'noopener,noreferrer');
   };
+
+  const loadingFallback = (
+    <div className="relative w-full h-full flex items-center justify-center z-10">
+      {posterUrl && (
+        <SafeImage
+          src={posterUrl}
+          alt={title}
+          fill
+          priority
+          fallbackSrc=""
+          className="object-cover object-center opacity-40 blur-sm"
+        />
+      )}
+      <div className="absolute inset-0 bg-obsidian/60 backdrop-blur-md" />
+      <div className="relative z-20 flex flex-col items-center gap-3">
+        <div className="w-10 h-10 rounded-full border-2 border-gold/30 border-t-gold animate-spin" />
+        <span className="text-xs text-gold font-medium font-serif tracking-wider">
+          {locale === 'ckb'
+            ? 'ئامادەکردنی مۆدێلی ۳D...'
+            : locale === 'ar'
+            ? 'تهيئة المجسم ثلاثي الأبعاد...'
+            : 'Initializing 3D Mesh...'}
+        </span>
+      </div>
+    </div>
+  );
+
+  const errorFallback = (
+    <div className="flex flex-col items-center justify-center h-full gap-2 p-6 text-center text-parchment z-20">
+      <AlertCircle className="w-8 h-8 text-gold" />
+      <span className="text-xs font-bold">
+        {locale === 'ckb'
+          ? 'نەتوانرا مۆدێلی 3D پیشان بدرێت'
+          : 'Unable to render 3D model'}
+      </span>
+    </div>
+  );
 
   return (
     <div
@@ -168,68 +299,59 @@ export function ModelViewer3D({
       <div className="absolute inset-0 bg-radial-vignette pointer-events-none z-10" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-1/2 bg-gold/10 blur-[100px] pointer-events-none z-10" />
 
-      {/* Model Viewer Container */}
-      {isModuleReady && directModelUrl ? (
-        <model-viewer
-          key={directModelUrl}
-          ref={viewerRef}
-          src={directModelUrl}
-          poster={posterUrl ? withCacheBust(toSameOriginMediaUrl(posterUrl)) : undefined}
-          crossOrigin="anonymous"
-          crossorigin="anonymous"
-          alt={title}
-          auto-rotate={autoRotate ? true : undefined}
-          auto-rotate-delay={1000}
-          rotation-per-second="25deg"
-          camera-controls
-          disable-pan
-          bounds="tight"
-          camera-orbit="auto auto auto"
-          camera-target="auto auto auto"
-          shadow-intensity="0.85"
-          shadow-softness="1.0"
-          environment-image="neutral"
-          exposure="1.25"
-          ar
-          ar-modes="scene-viewer webxr quick-look"
-          ar-scale="auto"
-          ar-placement="floor"
-          touch-action="none"
-          onLoad={() => setIsLoaded(true)}
-          style={{ width: '100%', height: '100%', backgroundColor: 'transparent' }}
-          className="relative z-20 cursor-grab active:cursor-grabbing focus:outline-none"
-        >
-          {/* Custom AR Slot Button for mobile devices */}
-          <button
-            slot="ar-button"
-            className="hidden"
-          />
-        </model-viewer>
-      ) : (
-        /* Poster Skeleton Loading Stage */
-        <div className="relative w-full h-full flex items-center justify-center z-10">
-          {posterUrl && (
-            <SafeImage
-              src={posterUrl}
-              alt={title}
-              fill
-              priority
-              fallbackSrc=""
-              className="object-cover object-center opacity-40 blur-sm"
-            />
+      {/* Three.js Canvas Stage */}
+      {directModelUrl ? (
+        <ViewerErrorBoundary key={`err-${directModelUrl}`} fallback={errorFallback}>
+          {!isLoaded && (
+            <div className="absolute inset-0 z-25 pointer-events-none">
+              {loadingFallback}
+            </div>
           )}
-          <div className="absolute inset-0 bg-obsidian/60 backdrop-blur-md" />
-          <div className="relative z-20 flex flex-col items-center gap-3">
-            <div className="w-10 h-10 rounded-full border-2 border-gold/30 border-t-gold animate-spin" />
-            <span className="text-xs text-gold font-medium font-serif tracking-wider">
-              {locale === 'ckb'
-                ? 'ئامادەکردنی مۆدێلی ۳D...'
-                : locale === 'ar'
-                ? 'تهيئة المجسم ثلاثي الأبعاد...'
-                : 'Initializing 3D Mesh...'}
-            </span>
-          </div>
-        </div>
+          <Suspense fallback={loadingFallback}>
+            <Canvas
+              key={`r3f-${directModelUrl}`}
+              camera={{ position: [0, 0.3, 4.2], fov: 45, near: 0.01, far: 1000 }}
+              dpr={[1, 1.5]}
+              gl={{
+                antialias: true,
+                alpha: true,
+                powerPreference: 'high-performance',
+              }}
+              style={{
+                width: '100%',
+                height: '100%',
+                touchAction: 'none',
+                display: 'block',
+              }}
+              className="relative z-20 cursor-grab active:cursor-grabbing"
+            >
+              <ambientLight intensity={1.35} color="#ffffff" />
+              <hemisphereLight args={['#ffffff', '#1d1f2b', 1.15]} />
+              <directionalLight position={[4, 6, 5]} intensity={1.8} color="#fffbf2" />
+              <directionalLight position={[-4, 3, -4]} intensity={1.0} color="#fff3d1" />
+
+              <NormalizedGLBModel
+                url={directModelUrl}
+                onReady={() => setIsLoaded(true)}
+              />
+
+              <OrbitControls
+                ref={controlsRef}
+                makeDefault
+                enablePan={false}
+                enableDamping
+                dampingFactor={0.08}
+                minDistance={1.5}
+                maxDistance={8}
+                target={[0, 0, 0]}
+                autoRotate={autoRotate}
+                autoRotateSpeed={1.6}
+              />
+            </Canvas>
+          </Suspense>
+        </ViewerErrorBoundary>
+      ) : (
+        loadingFallback
       )}
 
       {/* Top Floating Curatorial Metric Ribbon + Fullscreen / Close Controls */}
