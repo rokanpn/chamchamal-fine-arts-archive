@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { dbQuery, isDatabaseConfigured } from '@/lib/db';
 import { getAdminSessionFromCookies } from '@/lib/adminAuth';
+import { normalizeR2UrlToProxy } from '@/lib/r2';
 import { Artwork } from '@/data/artworks';
 import { parseArtworkDimensions } from '@/lib/dimensions';
 import { AtelierTool } from '@/data/tools';
@@ -234,22 +235,22 @@ export async function saveArtworkAction(
         finalWidthCm,
         finalHeightCm,
         artwork.aspectRatio || 'portrait',
-        artwork.thumbnailUrl || artwork.imageUrl || null,
-        artwork.imageUrl || null,
+        normalizeR2UrlToProxy(artwork.thumbnailUrl || artwork.imageUrl) || null,
+        normalizeR2UrlToProxy(artwork.imageUrl) || null,
         Boolean(artwork.has3DModel || artwork.modelUrl),
         artwork.hasPedestal !== false,
         Number(artwork.modelScale) || 1.0,
-        artwork.modelUrl || null,
+        normalizeR2UrlToProxy(artwork.modelUrl) || null,
         artwork.modelVertices || null,
         artwork.modelPolygons || null,
         Boolean(artwork.featured),
         toJsonb(artwork.description || {}),
         toJsonb(artwork.curatorialEssay),
-        artwork.audioUrl || null,
+        normalizeR2UrlToProxy(artwork.audioUrl) || null,
         artwork.audioDurationSeconds ?? null,
-        artwork.videoUrl || null,
+        normalizeR2UrlToProxy(artwork.videoUrl) || null,
         toJsonb(artwork.videoTitle),
-        artwork.curatorialPdfUrl || null,
+        normalizeR2UrlToProxy(artwork.curatorialPdfUrl) || null,
         artwork.curatorialPdfFileName || null,
         toJsonb(artwork.locationInInstitute),
         artwork.provenancePedestal || null,
@@ -713,13 +714,15 @@ function mapRowToArtwork(row: any): Artwork {
     dimensions: row.dimensions || `${finalWidthCm} × ${finalHeightCm} cm`,
     width_cm: finalWidthCm,
     height_cm: finalHeightCm,
-    imageUrl: row.imageUrl || row.thumbnailUrl || FALLBACK_ARTWORK_IMAGE,
-    thumbnailUrl: row.thumbnailUrl || row.imageUrl || FALLBACK_ARTWORK_IMAGE,
+    imageUrl:
+      normalizeR2UrlToProxy(row.imageUrl || row.thumbnailUrl) || FALLBACK_ARTWORK_IMAGE,
+    thumbnailUrl:
+      normalizeR2UrlToProxy(row.thumbnailUrl || row.imageUrl) || FALLBACK_ARTWORK_IMAGE,
     aspectRatio: row.aspectRatio || 'portrait',
     has3DModel: Boolean(row.has3DModel || row.modelUrl),
     hasPedestal: row.hasPedestal !== false,
     modelScale: Number(row.modelScale) || 1.0,
-    modelUrl: row.modelUrl || undefined,
+    modelUrl: normalizeR2UrlToProxy(row.modelUrl) || undefined,
     modelVertices: row.modelVertices || undefined,
     modelPolygons: row.modelPolygons || undefined,
     featured: Boolean(row.featured),
@@ -727,13 +730,13 @@ function mapRowToArtwork(row: any): Artwork {
     curatorialEssay: row.curatorialEssay
       ? parseLocalizedString(row.curatorialEssay, '')
       : undefined,
-    audioUrl: row.audioUrl || undefined,
+    audioUrl: normalizeR2UrlToProxy(row.audioUrl) || undefined,
     audioDurationSeconds: Number(row.audioDurationSeconds) || undefined,
-    videoUrl: row.videoUrl || undefined,
+    videoUrl: normalizeR2UrlToProxy(row.videoUrl) || undefined,
     videoTitle: row.videoTitle
       ? parseLocalizedString(row.videoTitle, '')
       : undefined,
-    curatorialPdfUrl: row.curatorialPdfUrl || undefined,
+    curatorialPdfUrl: normalizeR2UrlToProxy(row.curatorialPdfUrl) || undefined,
     curatorialPdfFileName: row.curatorialPdfFileName || undefined,
     locationInInstitute: parseLocalizedString(
       row.locationInInstitute,
@@ -744,6 +747,20 @@ function mapRowToArtwork(row: any): Artwork {
     atelierTools: [],
     toolSlugs: parseJsonArray<string>(row.toolSlugs, []),
   };
+}
+
+export async function fetchArtworkBySlugAction(slug: string): Promise<Artwork | null> {
+  if (!slug || !isDatabaseConfigured()) return null;
+  try {
+    const rows = await dbQuery<any>(
+      'SELECT * FROM artworks WHERE slug = $1 OR id = $1 LIMIT 1',
+      [slug],
+    );
+    return rows[0] ? mapRowToArtwork(rows[0]) : null;
+  } catch (err) {
+    console.warn('[fetchArtworkBySlugAction] Database notice:', err);
+    return null;
+  }
 }
 
 export interface PaginatedArtworksResult {

@@ -36,8 +36,7 @@ export function isR2Configured(): boolean {
     getR2Endpoint() &&
       process.env.R2_ACCESS_KEY_ID?.trim() &&
       process.env.R2_SECRET_ACCESS_KEY?.trim() &&
-      process.env.R2_BUCKET_NAME?.trim() &&
-      process.env.R2_PUBLIC_URL?.trim(),
+      process.env.R2_BUCKET_NAME?.trim(),
   );
 }
 
@@ -46,9 +45,9 @@ function getR2Config() {
   const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
   const bucketName = process.env.R2_BUCKET_NAME?.trim();
-  const publicUrl = process.env.R2_PUBLIC_URL?.trim().replace(/\/+$/, '');
+  const publicUrl = (process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
 
-  if (!endpoint || !accessKeyId || !secretAccessKey || !bucketName || !publicUrl) {
+  if (!endpoint || !accessKeyId || !secretAccessKey || !bucketName) {
     throw new Error('Cloudflare R2 environment variables are not fully configured.');
   }
 
@@ -91,9 +90,61 @@ export function getMimeType(fileName: string, fallback?: string): string {
   return fallback || 'application/octet-stream';
 }
 
+export function getMediaProxyPath(key: string): string {
+  return `/api/media/${key.replace(/^\/+/, '')}`;
+}
+
 export function getR2PublicUrl(key: string): string {
-  const { publicUrl } = getR2Config();
-  return `${publicUrl}/${key.replace(/^\/+/, '')}`;
+  // Always serve via same-origin proxy so WebGL, TextureLoader, GLTFLoader, and <model-viewer>
+  // never encounter cross-origin R2 CORS blocks or public-bucket restrictions.
+  return getMediaProxyPath(key);
+}
+
+export function normalizeR2UrlToProxy(url: string | undefined | null): string | undefined {
+  if (!url || typeof url !== 'string') return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/api/media/') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+
+  const configuredPublicUrl = (process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (configuredPublicUrl && trimmed.startsWith(configuredPublicUrl)) {
+    const key = trimmed.slice(configuredPublicUrl.length).replace(/^\/+/, '');
+    return key ? getMediaProxyPath(key) : trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.hostname.endsWith('.r2.dev') ||
+      parsed.hostname.endsWith('.r2.cloudflarestorage.com')
+    ) {
+      const key = parsed.pathname.replace(/^\/+/, '');
+      if (key) return getMediaProxyPath(key);
+    }
+  } catch {
+    // relative URL
+  }
+
+  return trimmed;
+}
+
+export async function fetchObjectFromR2(
+  key: string,
+  rangeHeader?: string | null,
+  method: 'GET' | 'HEAD' = 'GET',
+): Promise<Response> {
+  const client = getAwsClient();
+  const headers: Record<string, string> = {};
+  if (rangeHeader) {
+    headers.Range = rangeHeader;
+  }
+
+  return client.fetch(buildObjectApiUrl(key), {
+    method,
+    headers,
+  });
 }
 
 export async function uploadToR2(
@@ -124,7 +175,7 @@ export async function uploadToR2(
 
   return {
     key,
-    publicUrl: getR2PublicUrl(key),
+    publicUrl: getMediaProxyPath(key),
   };
 }
 
@@ -150,7 +201,7 @@ export async function createPresignedUploadToR2(
   return {
     signedUrl: signedRequest.url,
     key,
-    publicUrl: getR2PublicUrl(key),
+    publicUrl: getMediaProxyPath(key),
   };
 }
 
@@ -160,7 +211,9 @@ export async function deleteFromR2(keyOrUrl: string): Promise<void> {
   const client = getAwsClient();
 
   let key = keyOrUrl.trim();
-  if (key.startsWith(publicUrl)) {
+  if (key.startsWith('/api/media/')) {
+    key = key.slice('/api/media/'.length).replace(/^\/+/, '');
+  } else if (publicUrl && key.startsWith(publicUrl)) {
     key = key.slice(publicUrl.length).replace(/^\/+/, '');
   } else if (key.startsWith('http://') || key.startsWith('https://')) {
     try {

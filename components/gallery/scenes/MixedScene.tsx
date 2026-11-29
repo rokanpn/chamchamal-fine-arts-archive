@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Artwork, getArtworkDepartment } from '@/data/artworks';
 import { InstituteEndWallLogo, GalleryWelcomeSign, GalleryWelcomeOverheadArch } from '@/components/gallery/GalleryBranding';
 import { withCacheBust } from '@/lib/cacheBust';
+import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
 import {
   SmartGLBModel,
   PedestalContactShadow,
@@ -200,16 +201,18 @@ function Ceramic2DPedestalDisplay({
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!url) {
+    const resolvedUrl = toSameOriginMediaUrl(url);
+    if (!resolvedUrl) {
       setFailed(true);
       return;
     }
     let alive = true;
     let loadedTex: THREE.Texture | null = null;
+    setFailed(false);
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
     loader.load(
-      withCacheBust(url),
+      withCacheBust(resolvedUrl),
       (tex) => {
         if (!alive) {
           tex.dispose();
@@ -499,23 +502,19 @@ function CeramicPedestalBay({
 
         {/* Ceramic Artwork Display (3D .glb with Per-Item Suspense, OR 2D Framed Glass Stand) */}
         <group position={[0, PEDESTAL_TOP_Y, 0]}>
-          {has3DFile ? (
-            isModelActive && artwork.modelUrl ? (
-              <SmartGLBModel
-                url={artwork.modelUrl}
-                scaleMultiplier={modelScale}
-                targetBoxSize={0.78}
-                fallback={
-                  <CeramicPlaceholderVessel artwork={artwork} scaleMultiplier={modelScale} />
-                }
-              />
-            ) : (
-              <CeramicPlaceholderVessel
-                artwork={artwork}
-                scaleMultiplier={modelScale}
-                isDistant={!isModelActive}
-              />
-            )
+          {has3DFile && artwork.modelUrl ? (
+            <SmartGLBModel
+              url={artwork.modelUrl}
+              scaleMultiplier={modelScale}
+              targetBoxSize={0.78}
+              fallback={
+                <CeramicPlaceholderVessel
+                  artwork={artwork}
+                  scaleMultiplier={modelScale}
+                  isDistant={!isModelActive}
+                />
+              }
+            />
           ) : (
             <Suspense
               fallback={

@@ -6,6 +6,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { useResolvedMediaUrl } from '@/hooks/useResolvedMediaUrl';
 import { withCacheBust } from '@/lib/cacheBust';
+import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
 
 // Configure Google Draco wasm decoder CDN once for compressed .glb models
 if (typeof window !== 'undefined') {
@@ -139,9 +140,10 @@ export function useStaggeredProximityLoad({
  */
 export function clearHallGLBCache(rawUrls: Array<string | undefined>) {
   rawUrls.forEach((raw) => {
-    if (!raw || raw.startsWith('idb://')) return;
+    const resolved = toSameOriginMediaUrl(raw);
+    if (!resolved) return;
     try {
-      useGLTF.clear(withCacheBust(raw));
+      useGLTF.clear(withCacheBust(resolved));
     } catch (_) {}
   });
 }

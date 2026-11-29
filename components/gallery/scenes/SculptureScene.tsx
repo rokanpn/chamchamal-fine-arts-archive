@@ -683,18 +683,23 @@ function CircularSculptureDisplay({
 
             {/* Model sitting gracefully atop the pedestal with individual Suspense */}
             <group position={[0, 1.04, 0]}>
-              {artwork.modelUrl && !artwork.modelUrl.startsWith('idb://') && isModelActive ? (
+              {artwork.modelUrl && !artwork.modelUrl.startsWith('idb://') ? (
                 <SmartGLBModel
                   url={artwork.modelUrl}
                   scaleMultiplier={modelScale}
                   targetBoxSize={0.85}
-                  fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}
+                  fallback={
+                    <SculpturePlaceholderShape
+                      artwork={artwork}
+                      scaleMultiplier={modelScale}
+                      isDistant={!isModelActive}
+                    />
+                  }
                 />
               ) : (
                 <SculpturePlaceholderShape
                   artwork={artwork}
                   scaleMultiplier={modelScale}
-                  isDistant={!isModelActive}
                 />
               )}
             </group>
@@ -736,18 +741,23 @@ function CircularSculptureDisplay({
 
             {/* 2. Direct Floor-Standing Massive Sculpture (NO Pedestal) */}
             <group position={[0, 0.0, 0]}>
-              {artwork.modelUrl && !artwork.modelUrl.startsWith('idb://') && isModelActive ? (
+              {artwork.modelUrl && !artwork.modelUrl.startsWith('idb://') ? (
                 <SmartGLBModel
                   url={artwork.modelUrl}
                   scaleMultiplier={modelScale}
                   targetBoxSize={0.85}
-                  fallback={<SculpturePlaceholderShape artwork={artwork} scaleMultiplier={modelScale} />}
+                  fallback={
+                    <SculpturePlaceholderShape
+                      artwork={artwork}
+                      scaleMultiplier={modelScale}
+                      isDistant={!isModelActive}
+                    />
+                  }
                 />
               ) : (
                 <SculpturePlaceholderShape
                   artwork={artwork}
                   scaleMultiplier={modelScale}
-                  isDistant={!isModelActive}
                 />
               )}
             </group>

@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { ARTWORKS_DATA, Artwork } from '@/data/artworks';
 import { ArtworkDetailClient } from '@/components/artwork/ArtworkDetailClient';
+import { fetchArtworkBySlugAction } from '@/app/actions/archive';
 
 interface PageProps {
   params: {
@@ -15,7 +15,9 @@ export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const artwork = ARTWORKS_DATA.find((item) => item.slug === params.slug);
+  const artwork =
+    (await fetchArtworkBySlugAction(params.slug)) ||
+    ARTWORKS_DATA.find((item) => item.slug === params.slug);
 
   if (!artwork) {
     return {
@@ -47,8 +49,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default function ArtworkDetailPage({ params }: PageProps) {
-  const artwork = ARTWORKS_DATA.find((item) => item.slug === params.slug);
+export default async function ArtworkDetailPage({ params }: PageProps) {
+  const artwork =
+    (await fetchArtworkBySlugAction(params.slug)) ||
+    ARTWORKS_DATA.find((item) => item.slug === params.slug);
 
   const initialArtwork: Artwork = artwork || {
     id: `temp-${params.slug}`,

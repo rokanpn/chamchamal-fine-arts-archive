@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { resolveMediaUrl } from '@/lib/mediaStorage';
+import { useMemo } from 'react';
+import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
 
 /**
- * Universal React Hook to resolve media URLs directly.
- * Rejects legacy idb:// schemes in favor of cloud Supabase URLs.
+ * Universal React Hook to resolve media URLs to same-origin R2 proxy paths (`/api/media/...`).
+ * Strips legacy idb:// schemes cleanly.
  */
 export function useResolvedMediaUrl(rawUrl: string | undefined): {
   resolvedUrl: string;
@@ -13,20 +13,7 @@ export function useResolvedMediaUrl(rawUrl: string | undefined): {
   isIdb: boolean;
   error: Error | null;
 } {
-  const isIdb = Boolean(rawUrl && rawUrl.startsWith('idb://'));
-
-  const [resolvedUrl, setResolvedUrl] = useState<string>(() => {
-    if (!rawUrl || isIdb) return '';
-    return rawUrl;
-  });
-
-  useEffect(() => {
-    if (!rawUrl || rawUrl.startsWith('idb://')) {
-      setResolvedUrl('');
-      return;
-    }
-    setResolvedUrl(rawUrl);
-  }, [rawUrl]);
+  const resolvedUrl = useMemo(() => toSameOriginMediaUrl(rawUrl), [rawUrl]);
 
   return { resolvedUrl, isLoading: false, isIdb: false, error: null };
 }

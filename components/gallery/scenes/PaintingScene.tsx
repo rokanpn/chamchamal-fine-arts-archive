@@ -8,6 +8,7 @@ import { Artwork, getArtworkDepartmentLabel } from '@/data/artworks';
 import { computeArtwork3DDimensions } from '@/lib/dimensions';
 import { InstituteEndWallLogo, GalleryWelcomeSign, GalleryWelcomeOverheadArch } from '@/components/gallery/GalleryBranding';
 import { withCacheBust } from '@/lib/cacheBust';
+import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
 
 // --- Constants (mirrored from original VirtualTourClient) ---
 const CORRIDOR_WIDTH = 6.4;
@@ -45,30 +46,48 @@ function FrameCanvasPlaceholder({ width, height }: { width: number; height: numb
   );
 }
 
-// --- Safe artwork image (texture loader with 404 fallback) ---
+// --- Safe artwork image (texture loader with same-origin proxy & 404 fallback) ---
 function SafeArtworkImage({ url, width, height }: { url: string; width: number; height: number }) {
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
-    if (!url) { setLoadFailed(true); return; }
+    let loadedTexture: THREE.Texture | null = null;
+    const resolvedUrl = toSameOriginMediaUrl(url);
+    if (!resolvedUrl) {
+      setTexture(null);
+      setLoadFailed(true);
+      return;
+    }
+
+    setLoadFailed(false);
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
     loader.load(
-      withCacheBust(url),
+      withCacheBust(resolvedUrl),
       (t) => {
-        if (isCurrent) {
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.needsUpdate = true;
-          setTexture(t);
-          setLoadFailed(false);
+        if (!isCurrent) {
+          t.dispose();
+          return;
         }
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.needsUpdate = true;
+        loadedTexture = t;
+        setTexture(t);
+        setLoadFailed(false);
       },
       undefined,
-      () => { if (isCurrent) setLoadFailed(true); }
+      () => {
+        if (isCurrent) setLoadFailed(true);
+      },
     );
-    return () => { isCurrent = false; };
+    return () => {
+      isCurrent = false;
+      if (loadedTexture) {
+        loadedTexture.dispose();
+      }
+    };
   }, [url]);
 
   if (loadFailed || !texture) return <FrameCanvasPlaceholder width={width} height={height} />;

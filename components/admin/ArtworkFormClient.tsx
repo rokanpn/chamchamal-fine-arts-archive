@@ -94,6 +94,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
   const [toolSearch, setToolSearch] = useState('');
   const [isQuickToolModalOpen, setIsQuickToolModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [showQRModal, setShowQRModal] = useState(false);
 
@@ -274,6 +275,17 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
+    if (mode === 'create' && (!formData.imageUrl || !formData.imageUrl.trim())) {
+      setSubmitError(
+        locale === 'ckb'
+          ? 'تکایە وێنەی سەرەکیی بەرهەم هەڵبژێرە یان باربکە پێش پاشەکەوتکردن.'
+          : 'Please upload or select a primary artwork image before saving.',
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     const selectedDept: ArtworkDepartment = formData.department || formData.category || 'painting';
@@ -405,7 +417,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
       dimensions: formData.dimensions || `${formData.width_cm || 120} × ${formData.height_cm || 90} cm`,
       width_cm: formData.width_cm ? Number(formData.width_cm) : 120,
       height_cm: formData.height_cm ? Number(formData.height_cm) : 90,
-      imageUrl: formData.imageUrl || PRESET_ART_IMAGES[0],
+      imageUrl: formData.imageUrl.trim(),
       aspectRatio: 'portrait',
       has3DModel: has3D,
       hasPedestal: formData.hasPedestal !== false,
@@ -1170,6 +1182,12 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
                   </div>
                 )}
               </section>
+            )}
+
+            {submitError && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-500/40 text-xs font-semibold text-rose-700 dark:text-rose-200">
+                {submitError}
+              </div>
             )}
 
             {/* ── Sticky Bottom Save Action Bar ── */}

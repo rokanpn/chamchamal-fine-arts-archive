@@ -9,7 +9,7 @@ import { Artwork, getArtworkDepartment, getArtworkDepartmentLabel } from '@/data
 import { STUDENTS_DATA } from '@/data/students';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { resolveMediaUrl } from '@/lib/mediaStorage';
+import { resolveMediaUrl, toSameOriginMediaUrl } from '@/lib/mediaStorage';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 const ModelViewer3D = dynamic(
   () => import('./ModelViewer3D').then((m) => m.ModelViewer3D),
@@ -65,36 +65,48 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
 
   const isNotFound = isHydrated && initialArtwork.id.startsWith('temp-') && !artworks.some((a) => a.slug === initialArtwork.slug);
 
-  // Resolved Media URLs (Handles IDB/Blob/Data URLs safely)
-  const [resolvedImageUrl, setResolvedImageUrl] = useState<string>(artwork?.imageUrl || '');
-  const [resolvedModelUrl, setResolvedModelUrl] = useState<string>(artwork?.modelUrl || '');
-  const [resolvedAudioUrl, setResolvedAudioUrl] = useState<string>(artwork?.audioUrl || '');
-  const [resolvedVideoUrl, setResolvedVideoUrl] = useState<string>(artwork?.videoUrl || '');
-  const [resolvedPdfUrl, setResolvedPdfUrl] = useState<string>(artwork?.curatorialPdfUrl || '');
+  // Resolved Media URLs (Normalized to same-origin R2 proxy)
+  const [resolvedImageUrl, setResolvedImageUrl] = useState<string>(() =>
+    toSameOriginMediaUrl(artwork?.imageUrl),
+  );
+  const [resolvedModelUrl, setResolvedModelUrl] = useState<string>(() =>
+    toSameOriginMediaUrl(artwork?.modelUrl),
+  );
+  const [resolvedAudioUrl, setResolvedAudioUrl] = useState<string>(() =>
+    toSameOriginMediaUrl(artwork?.audioUrl),
+  );
+  const [resolvedVideoUrl, setResolvedVideoUrl] = useState<string>(() =>
+    toSameOriginMediaUrl(artwork?.videoUrl),
+  );
+  const [resolvedPdfUrl, setResolvedPdfUrl] = useState<string>(() =>
+    toSameOriginMediaUrl(artwork?.curatorialPdfUrl),
+  );
 
   // Active Stage Mode: 3D vs. 2.5D Parallax Canvas
-  const [stageMode, setStageMode] = useState<'3d' | 'parallax'>(artwork?.has3DModel ? '3d' : 'parallax');
+  const hasInteractive3D = Boolean(
+    artwork?.modelUrl && !artwork.modelUrl.startsWith('idb://'),
+  );
+  const [stageMode, setStageMode] = useState<'3d' | 'parallax'>(
+    hasInteractive3D || artwork?.has3DModel ? '3d' : 'parallax',
+  );
   const [showPlaqueModal, setShowPlaqueModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isEssayExpanded, setIsEssayExpanded] = useState(false);
 
+  // Auto-switch to 3D stage if live data hydrates with a 3D model
+  useEffect(() => {
+    if (artwork?.modelUrl || artwork?.has3DModel) {
+      setStageMode('3d');
+    }
+  }, [artwork?.id, artwork?.modelUrl, artwork?.has3DModel]);
+
   useEffect(() => {
     let active = true;
-    if (artwork?.imageUrl) {
-      resolveMediaUrl(artwork.imageUrl).then((url) => active && setResolvedImageUrl(url));
-    }
-    if (artwork?.modelUrl) {
-      resolveMediaUrl(artwork.modelUrl).then((url) => active && setResolvedModelUrl(url));
-    }
-    if (artwork?.audioUrl) {
-      resolveMediaUrl(artwork.audioUrl).then((url) => active && setResolvedAudioUrl(url));
-    }
-    if (artwork?.videoUrl) {
-      resolveMediaUrl(artwork.videoUrl).then((url) => active && setResolvedVideoUrl(url));
-    }
-    if (artwork?.curatorialPdfUrl) {
-      resolveMediaUrl(artwork.curatorialPdfUrl).then((url) => active && setResolvedPdfUrl(url));
-    }
+    resolveMediaUrl(artwork?.imageUrl).then((url) => active && setResolvedImageUrl(url));
+    resolveMediaUrl(artwork?.modelUrl).then((url) => active && setResolvedModelUrl(url));
+    resolveMediaUrl(artwork?.audioUrl).then((url) => active && setResolvedAudioUrl(url));
+    resolveMediaUrl(artwork?.videoUrl).then((url) => active && setResolvedVideoUrl(url));
+    resolveMediaUrl(artwork?.curatorialPdfUrl).then((url) => active && setResolvedPdfUrl(url));
     return () => {
       active = false;
     };
@@ -258,8 +270,9 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
 
         {/* Dynamic Stage Render */}
         <div className="w-full">
-          {stageMode === '3d' && artwork.has3DModel && resolvedModelUrl ? (
+          {stageMode === '3d' && (artwork.has3DModel || Boolean(resolvedModelUrl)) && resolvedModelUrl ? (
             <ModelViewer3D
+              key={resolvedModelUrl}
               modelUrl={resolvedModelUrl}
               posterUrl={resolvedImageUrl}
               title={title}
