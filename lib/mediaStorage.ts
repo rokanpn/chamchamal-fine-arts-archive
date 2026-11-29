@@ -1,4 +1,13 @@
-// Media URL Resolution & Utility Helpers (Pure Cloud Storage via Same-Origin R2 Proxy)
+// Media URL Resolution & Utility Helpers (Direct Cloudflare R2 CDN URLs)
+
+const DEFAULT_R2_PUBLIC_URL =
+  'https://pub-bf027d69b4bc4ecd85ab759c061ad1c8.r2.dev';
+
+function getDirectR2BaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() || DEFAULT_R2_PUBLIC_URL
+  ).replace(/\/+$/, '');
+}
 
 export function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -18,49 +27,25 @@ export function fileToDataUrl(file: File | Blob): Promise<string> {
 }
 
 /**
- * Synchronously normalizes any Cloudflare R2 URL to the same-origin `/api/media/<key>` proxy
- * so Three.js TextureLoader, GLTFLoader, <model-viewer>, and <img> tags never fail CORS.
+ * Synchronously resolves any media reference to its direct R2 CDN URL
+ * (converting legacy `/api/media/<key>` proxy paths directly to R2_PUBLIC_URL
+ * so zero bytes stream through Cloudflare Workers).
  */
 export function toSameOriginMediaUrl(url: string | undefined | null): string {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();
   if (!trimmed || trimmed.startsWith('idb://')) return '';
 
-  if (
-    trimmed.startsWith('blob:') ||
-    trimmed.startsWith('data:') ||
-    trimmed.startsWith('/api/media/') ||
-    trimmed.startsWith('/')
-  ) {
-    return trimmed;
-  }
-
-  const customR2Origin = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL || '')
-    .trim()
-    .replace(/\/+$/, '');
-  if (customR2Origin && trimmed.startsWith(customR2Origin)) {
-    const key = trimmed.slice(customR2Origin.length).replace(/^\/+/, '');
-    if (key) return `/api/media/${key}`;
-  }
-
-  try {
-    const parsed = new URL(trimmed);
-    if (
-      parsed.hostname.endsWith('.r2.dev') ||
-      parsed.hostname.endsWith('.r2.cloudflarestorage.com')
-    ) {
-      const key = parsed.pathname.replace(/^\/+/, '');
-      if (key) return `/api/media/${key}`;
-    }
-  } catch {
-    // non-URL relative string
+  if (trimmed.startsWith('/api/media/')) {
+    const key = trimmed.slice('/api/media/'.length).replace(/^\/+/, '');
+    return key ? `${getDirectR2BaseUrl()}/${key}` : '';
   }
 
   return trimmed;
 }
 
 /**
- * Resolves any media reference into a live, CORS-safe same-origin browser URL.
+ * Resolves any media reference into a live, direct browser URL.
  */
 export async function resolveMediaUrl(url: string | undefined): Promise<string> {
   return toSameOriginMediaUrl(url);

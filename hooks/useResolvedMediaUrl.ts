@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
 
 /**
- * Universal React Hook to resolve media URLs to same-origin R2 proxy paths (`/api/media/...`).
+ * Universal React Hook to resolve media URLs directly to Cloudflare R2 CDN URLs.
  * Strips legacy idb:// schemes cleanly.
  */
 export function useResolvedMediaUrl(rawUrl: string | undefined): {
