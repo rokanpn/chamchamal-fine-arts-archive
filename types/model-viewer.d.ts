@@ -51,5 +51,6 @@ export interface ModelViewerJSX extends React.DetailedHTMLProps<React.HTMLAttrib
   'disable-zoom'?: boolean | string;
   'disable-pan'?: boolean | string;
   'disable-tap'?: boolean | string;
+  bounds?: 'tight' | 'legacy' | string;
   seamless?: boolean;
 }

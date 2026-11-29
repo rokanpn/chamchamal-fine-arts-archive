@@ -15,6 +15,7 @@ import {
   RefreshCw 
 } from 'lucide-react';
 import { withCacheBust } from '@/lib/cacheBust';
+import { toSameOriginMediaUrl } from '@/lib/mediaStorage';
 
 interface ModelViewer3DProps {
   modelUrl: string;
@@ -60,11 +61,30 @@ export function ModelViewer3D({
 
   const handleResetCamera = () => {
     if (viewerRef.current) {
-      viewerRef.current.cameraOrbit = '45deg 75deg 105%';
+      viewerRef.current.cameraOrbit = '0deg 75deg 105%';
+      viewerRef.current.cameraTarget = 'auto auto auto';
       viewerRef.current.fieldOfView = 'auto';
       viewerRef.current.jumpCameraToGoal?.();
     }
   };
+
+  // Ensure <model-viewer> receives the direct public HTTPS R2 URL (required by Google Scene Viewer AR)
+  const directModelUrl = (() => {
+    const normalized = toSameOriginMediaUrl(modelUrl);
+    if (!normalized) return '';
+    if (
+      normalized.startsWith('http://') ||
+      normalized.startsWith('https://') ||
+      normalized.startsWith('blob:') ||
+      normalized.startsWith('data:')
+    ) {
+      return withCacheBust(normalized);
+    }
+    if (typeof window !== 'undefined' && normalized.startsWith('/')) {
+      return withCacheBust(`${window.location.origin}${normalized}`);
+    }
+    return withCacheBust(normalized);
+  })();
 
   const handleToggleAutoRotate = () => {
     setAutoRotate((prev) => !prev);
@@ -83,12 +103,12 @@ export function ModelViewer3D({
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-1/2 bg-gold/10 blur-[100px] pointer-events-none z-10" />
 
       {/* Model Viewer Container */}
-      {isModuleReady && modelUrl ? (
+      {isModuleReady && directModelUrl ? (
         <model-viewer
-          key={modelUrl}
+          key={directModelUrl}
           ref={viewerRef}
-          src={withCacheBust(modelUrl)}
-          poster={posterUrl ? withCacheBust(posterUrl) : undefined}
+          src={directModelUrl}
+          poster={posterUrl ? withCacheBust(toSameOriginMediaUrl(posterUrl)) : undefined}
           crossOrigin="anonymous"
           crossorigin="anonymous"
           alt={title}
@@ -96,14 +116,21 @@ export function ModelViewer3D({
           auto-rotate-delay={1000}
           rotation-per-second="25deg"
           camera-controls
+          disable-pan
+          bounds="tight"
+          camera-target="auto auto auto"
+          field-of-view="auto"
+          min-camera-orbit="auto auto 80%"
+          max-camera-orbit="auto auto 250%"
           shadow-intensity="0.85"
           shadow-softness="1.0"
           environment-image="neutral"
           exposure="1.25"
           ar
-          ar-modes="webxr scene-viewer quick-look"
+          ar-modes="scene-viewer webxr quick-look"
           ar-scale="auto"
-          camera-orbit="45deg 75deg 105%"
+          ar-placement="floor"
+          camera-orbit="0deg 75deg 105%"
           touch-action="pan-y"
           onLoad={() => setIsLoaded(true)}
           style={{ width: '100%', height: '100%', backgroundColor: 'transparent' }}
