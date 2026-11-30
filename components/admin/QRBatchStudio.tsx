@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Artwork, getArtworkDepartment, getArtworkDepartmentLabel } from '@/data/artworks';
 import { useLanguage } from '@/context/LanguageContext';
 import { ArtworkQRModal } from '@/components/admin/ArtworkQRModal';
+import { getArtworkUrl } from '@/lib/siteUrl';
 import { 
   Printer, 
   CheckSquare, 
@@ -177,7 +178,7 @@ export function QRBatchStudio({ artworks, onNotify }: QRBatchStudioProps) {
                 {/* Real Scannable High-Res QR Code */}
                 <div className="my-2 p-3 rounded-2xl bg-white border border-gold/40 shadow-inner flex flex-col items-center justify-center print:border-black">
                   <QRCodeSVG
-                    value={`https://chamchamal-fine-arts-archive.vercel.app/artworks/${artwork.slug}`}
+                    value={getArtworkUrl(artwork.slug)}
                     size={120}
                     level="H"
                     includeMargin={true}

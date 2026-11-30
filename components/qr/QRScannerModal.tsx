@@ -95,13 +95,13 @@ export function QRScannerModal({ isOpen, onClose }: QRScannerModalProps) {
         try {
           if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
             const parsed = new URL(cleaned);
-            const isLocalOrVercel =
+            const isKnownArchiveOrigin =
               parsed.hostname === window.location.hostname ||
               parsed.hostname.includes('chamchamal') ||
-              parsed.hostname.includes('vercel.app') ||
+              parsed.hostname.includes('workers.dev') ||
               parsed.hostname === 'localhost';
 
-            if (isLocalOrVercel) {
+            if (isKnownArchiveOrigin) {
               const destination = parsed.pathname + parsed.search + parsed.hash;
               router.push(destination);
               onClose();

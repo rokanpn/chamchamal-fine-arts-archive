@@ -20,14 +20,13 @@ import {
 } from 'lucide-react';
 import { Artwork, getArtworkDepartment, getArtworkDepartmentLabel } from '@/data/artworks';
 import { useLanguage } from '@/context/LanguageContext';
+import { DEFAULT_SITE_URL, getArtworkUrl, getSiteBaseUrl } from '@/lib/siteUrl';
 
 interface ArtworkQRModalProps {
   artwork: Artwork | null;
   isOpen: boolean;
   onClose: () => void;
 }
-
-const PRODUCTION_DOMAIN = 'https://chamchamal-fine-arts-archive.vercel.app';
 
 export function ArtworkQRModal({ artwork, isOpen, onClose }: ArtworkQRModalProps) {
   const { locale } = useLanguage();
@@ -36,10 +35,12 @@ export function ArtworkQRModal({ artwork, isOpen, onClose }: ArtworkQRModalProps
   const [isExportingPlaque, setIsExportingPlaque] = useState(false);
   const hiddenCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Compute artwork URL
-  const origin = typeof window !== 'undefined' ? window.location.origin : PRODUCTION_DOMAIN;
-  const baseUrl = useProductionUrl ? PRODUCTION_DOMAIN : origin;
-  const artworkUrl = artwork ? `${baseUrl}/artworks/${artwork.slug}` : '';
+  // Compute canonical artwork URL
+  const productionBaseUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '') || DEFAULT_SITE_URL;
+  const currentBaseUrl = getSiteBaseUrl();
+  const baseUrl = useProductionUrl ? productionBaseUrl : currentBaseUrl;
+  const artworkUrl = artwork ? getArtworkUrl(artwork.slug, baseUrl) : '';
 
   const title = artwork?.title?.[locale] || artwork?.title?.ckb || artwork?.title?.en || 'Archival Artwork';
   const titleEn = artwork?.title?.en || artwork?.title?.ckb || '';
@@ -301,7 +302,7 @@ export function ArtworkQRModal({ artwork, isOpen, onClose }: ArtworkQRModalProps
                   className="px-2.5 py-1 rounded-lg bg-gold/10 hover:bg-gold/20 text-gold text-[10px] font-mono border border-gold/30 transition-colors"
                   title="Toggle production vs local domain"
                 >
-                  {useProductionUrl ? 'Prod (Vercel)' : 'Current Host'}
+                  {useProductionUrl ? 'Prod (Cloudflare)' : 'Current Host'}
                 </button>
               </div>
             </div>

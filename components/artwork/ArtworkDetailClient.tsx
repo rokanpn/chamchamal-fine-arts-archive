@@ -10,6 +10,7 @@ import { STUDENTS_DATA } from '@/data/students';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { resolveMediaUrl, toSameOriginMediaUrl } from '@/lib/mediaStorage';
+import { getArtworkUrl } from '@/lib/siteUrl';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 const ModelViewer3D = dynamic(
   () => import('./ModelViewer3D').then((m) => m.ModelViewer3D),
@@ -617,7 +618,7 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
               <div className="hidden">
                 <QRCodeCanvas
                   id={`detail-qr-canvas-${artwork.id}`}
-                  value={`https://chamchamal-fine-arts-archive.vercel.app/artworks/${artwork.slug}`}
+                  value={getArtworkUrl(artwork.slug)}
                   size={1024}
                   level="H"
                   includeMargin={true}
@@ -627,7 +628,7 @@ export function ArtworkDetailClient({ artwork: initialArtwork }: ArtworkDetailCl
               {/* Real Scannable High-Res QR Code */}
               <div className="my-5 p-4 rounded-2xl bg-white border border-gold/50 shadow-art-card flex flex-col items-center justify-center">
                 <QRCodeSVG
-                  value={`https://chamchamal-fine-arts-archive.vercel.app/artworks/${artwork.slug}`}
+                  value={getArtworkUrl(artwork.slug)}
                   size={160}
                   level="H"
                   includeMargin={true}
