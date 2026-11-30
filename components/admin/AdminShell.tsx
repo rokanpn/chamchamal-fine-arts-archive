@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminPath } from '@/context/AdminPathContext';
 import {
   LayoutDashboard,
   Palette,
@@ -53,6 +54,7 @@ export function AdminShell({
 }: AdminShellProps) {
   const { curator, logout, artworks } = useArchive();
   const { locale, isRTL } = useLanguage();
+  const { basePath: adminBasePath, adminPath } = useAdminPath();
   const router = useRouter();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -82,7 +84,7 @@ export function AdminShell({
       id: 'add-artwork',
       label: locale === 'ckb' ? 'زیادکردنی بەرهەم' : locale === 'ar' ? 'إضافة عمل فني' : 'Add Artwork',
       icon: PlusCircle,
-      href: '/admin/artworks/new',
+      href: adminPath('/artworks/new'),
       group: 'main',
     },
     {
@@ -132,7 +134,7 @@ export function AdminShell({
                 ? 'إدارة المستخدمين'
                 : 'Manage Users',
             icon: Users,
-            href: '/admin/users',
+            href: adminPath('/users'),
             group: 'extra' as const,
           },
           {
@@ -151,10 +153,14 @@ export function AdminShell({
       router.push(item.href);
       return;
     }
-    if (onSelectSection && pathname === '/admin') {
+    const isAdminRoot =
+      pathname === adminBasePath ||
+      pathname === `${adminBasePath}/` ||
+      pathname === '/admin';
+    if (onSelectSection && isAdminRoot) {
       onSelectSection(item.id as AdminSectionTab);
     } else {
-      router.push(`/admin?tab=${item.id}`);
+      router.push(adminPath(`?tab=${item.id}`));
     }
   };
 
@@ -287,7 +293,8 @@ export function AdminShell({
           type="button"
           onClick={async () => {
             await logout();
-            router.push('/admin/login');
+            router.push(adminPath('/login'));
+            router.refresh();
           }}
           className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
         >
@@ -327,7 +334,7 @@ export function AdminShell({
         </div>
 
         <Link
-          href="/admin/artworks/new"
+          href={adminPath('/artworks/new')}
           className="px-3 py-1.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-[11px] flex items-center gap-1 shrink-0 shadow-sm"
         >
           <PlusCircle className="w-3.5 h-3.5" />

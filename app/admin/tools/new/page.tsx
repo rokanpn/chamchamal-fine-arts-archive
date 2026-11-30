@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminPath } from '@/context/AdminPathContext';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
 const ModelViewer3D = dynamic(
@@ -58,6 +59,7 @@ export default function NewToolIngestionPage() {
   const router = useRouter();
   const { artworks, addTool } = useArchive();
   const { locale, isRTL } = useLanguage();
+  const { adminPath } = useAdminPath();
 
   const [langTab, setLangTab] = useState<'ckb' | 'ar' | 'en'>('ckb');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -207,7 +209,7 @@ export default function NewToolIngestionPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-museum-divider pb-5">
           <div className="flex flex-col gap-1">
             <Link
-              href="/admin"
+              href={adminPath()}
               className="inline-flex items-center gap-2 text-xs text-museum-secondary hover:text-gold transition-colors w-fit mb-2"
             >
               {isRTL ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
@@ -796,7 +798,7 @@ export default function NewToolIngestionPage() {
           {/* Submit Action Bar */}
           <div className="flex items-center justify-end gap-4 pt-4 border-t border-museum-divider">
             <Link
-              href="/admin"
+              href={adminPath()}
               className="px-5 py-2.5 rounded-full text-xs font-semibold text-museum-secondary hover:text-parchment bg-white/5 transition-colors"
             >
               {locale === 'ckb' ? 'پاشگەزبوونەوە' : 'Cancel'}

@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useArchive, AmbientTrack } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminPath } from '@/context/AdminPathContext';
 import { useResolvedAudioUrl } from '@/hooks/useResolvedAudioUrl';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { AdminShell, AdminSectionTab } from '@/components/admin/AdminShell';
@@ -95,6 +96,7 @@ const VALID_TABS: AdminSectionTab[] = [
 ];
 
 export default function AdminDashboardPage() {
+  const { adminPath } = useAdminPath();
   const {
     artworks,
     students,
@@ -347,7 +349,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <Link
-                  href="/admin/artworks/new"
+                  href={adminPath('/artworks/new')}
                   className="px-6 py-3.5 rounded-full bg-gradient-to-r from-indigo-600 to-indigo-500 dark:from-gold dark:to-amber-500 text-white dark:text-obsidian font-extrabold text-xs sm:text-sm shadow-lg hover:opacity-95 transition-opacity flex items-center justify-center gap-2 shrink-0"
                 >
                   <PlusCircle className="w-4 h-4" />
@@ -458,7 +460,7 @@ export default function AdminDashboardPage() {
                   {artworks.slice(0, 6).map((art) => (
                     <Link
                       key={art.id}
-                      href={`/admin/artworks/${art.slug}/edit`}
+                      href={adminPath(`/artworks/${art.slug}/edit`)}
                       className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-black/30 border border-slate-200/70 dark:border-white/10 hover:border-indigo-400 dark:hover:border-gold/50 transition-colors"
                     >
                       <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 bg-slate-200 dark:bg-black">
@@ -507,7 +509,7 @@ export default function AdminDashboardPage() {
                   </div>
 
                   <Link
-                    href="/admin/artworks/new"
+                    href={adminPath('/artworks/new')}
                     className="px-4 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shrink-0"
                   >
                     <PlusCircle className="w-3.5 h-3.5" />
@@ -610,7 +612,7 @@ export default function AdminDashboardPage() {
 
                     <div className="px-4 py-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2 bg-slate-50 dark:bg-black/25">
                       <Link
-                        href={`/admin/artworks/${art.slug}/edit`}
+                        href={adminPath(`/artworks/${art.slug}/edit`)}
                         className="px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-gold/15 text-indigo-700 dark:text-gold text-xs font-bold flex items-center gap-1.5 hover:bg-indigo-100 dark:hover:bg-gold/25 transition-colors"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -709,7 +711,7 @@ export default function AdminDashboardPage() {
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <Link
-                        href={`/admin/tools/${tool.slug}/edit`}
+                        href={adminPath(`/tools/${tool.slug}/edit`)}
                         className="p-2 rounded-xl text-indigo-600 dark:text-gold hover:bg-slate-100 dark:hover:bg-white/10"
                         title={locale === 'ckb' ? 'دەستکاری' : 'Edit'}
                       >

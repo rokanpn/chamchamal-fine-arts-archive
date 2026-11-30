@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminPath } from '@/context/AdminPathContext';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
 import { FacultyMember } from '@/types/faculty';
@@ -41,6 +42,7 @@ export function FacultyEditClient({ id }: FacultyEditClientProps) {
   const router = useRouter();
   const { faculty, updateFaculty, isHydrated } = useArchive();
   const { locale, isRTL } = useLanguage();
+  const { adminPath } = useAdminPath();
 
   const targetMember = faculty.find((f) => f.id === id || f.slug === id) ||
     FACULTY_DATA.find((f) => f.id === id || f.slug === id);
@@ -128,7 +130,7 @@ export function FacultyEditClient({ id }: FacultyEditClientProps) {
             </p>
           </div>
           <Link
-            href="/admin?tab=faculty"
+            href={adminPath('?tab=faculty')}
             className="px-6 py-2.5 rounded-full bg-gold/20 hover:bg-gold text-gold-light hover:text-obsidian font-bold text-xs transition-colors flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
@@ -198,7 +200,7 @@ export function FacultyEditClient({ id }: FacultyEditClientProps) {
         <div className="flex items-center justify-between border-b border-museum-border pb-4">
           <div className="flex items-center gap-3">
             <Link
-              href="/admin?tab=faculty"
+              href={adminPath('?tab=faculty')}
               className="p-2 rounded-xl bg-white/5 hover:bg-gold/15 text-museum-secondary hover:text-gold transition-colors"
             >
               <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
@@ -251,7 +253,7 @@ export function FacultyEditClient({ id }: FacultyEditClientProps) {
                 <span>{locale === 'ckb' ? 'بینینی لاپەڕەی مامۆستایان' : 'View Public Page'}</span>
               </Link>
               <Link
-                href="/admin?tab=faculty"
+                href={adminPath('?tab=faculty')}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-parchment font-bold text-xs transition-colors"
               >
                 {locale === 'ckb' ? 'گەڕانەوە بۆ لیستی مامۆستایان' : 'Back to Faculty Registry'}
@@ -545,7 +547,7 @@ export function FacultyEditClient({ id }: FacultyEditClientProps) {
           {/* Form Actions */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-museum-divider">
             <Link
-              href="/admin?tab=faculty"
+              href={adminPath('?tab=faculty')}
               className="px-6 py-3 rounded-full bg-white/5 hover:bg-white/10 text-museum-secondary hover:text-parchment text-xs font-bold transition-colors"
             >
               {locale === 'ckb' ? 'پاشگەزبوونەوە' : 'Cancel'}

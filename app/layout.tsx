@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { ArchiveProvider } from '@/context/ArchiveContext';
+import { AdminPathProvider } from '@/context/AdminPathContext';
 import { NavigationTransitionProvider } from '@/context/NavigationTransitionContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { SplashScreen } from '@/components/ui/SplashScreen';
@@ -149,6 +151,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const activeAdminBasePath = headers().get('x-admin-portal-path') || undefined;
+
   return (
     <html
       lang="ckb"
@@ -164,12 +168,14 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <LanguageProvider>
             <ArchiveProvider>
-              <NavigationTransitionProvider>
-                <SplashScreen />
-                <AppShell>
-                  {children}
-                </AppShell>
-              </NavigationTransitionProvider>
+              <AdminPathProvider initialBasePath={activeAdminBasePath}>
+                <NavigationTransitionProvider>
+                  <SplashScreen />
+                  <AppShell>
+                    {children}
+                  </AppShell>
+                </NavigationTransitionProvider>
+              </AdminPathProvider>
             </ArchiveProvider>
           </LanguageProvider>
         </ThemeProvider>

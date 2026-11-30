@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminPath } from '@/context/AdminPathContext';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
 import { AtelierTool, TOOLS_DATA } from '@/data/tools';
@@ -60,6 +61,7 @@ export function ToolEditClient({ slug }: ToolEditClientProps) {
   const router = useRouter();
   const { tools, artworks, updateTool, isHydrated } = useArchive();
   const { locale, isRTL } = useLanguage();
+  const { adminPath } = useAdminPath();
 
   const targetTool = tools.find((t) => t.slug === slug || t.id === slug) ||
     TOOLS_DATA.find((t) => t.slug === slug || t.id === slug);
@@ -165,7 +167,7 @@ export function ToolEditClient({ slug }: ToolEditClientProps) {
             </p>
           </div>
           <Link
-            href="/admin?tab=tools"
+            href={adminPath('?tab=tools')}
             className="px-6 py-2.5 rounded-full bg-gold/20 hover:bg-gold text-gold-light hover:text-obsidian font-bold text-xs transition-colors flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
@@ -277,7 +279,7 @@ export function ToolEditClient({ slug }: ToolEditClientProps) {
         <div className="flex items-center justify-between border-b border-museum-border pb-4">
           <div className="flex items-center gap-3">
             <Link
-              href="/admin?tab=tools"
+              href={adminPath('?tab=tools')}
               className="p-2 rounded-xl bg-white/5 hover:bg-gold/15 text-museum-secondary hover:text-gold transition-colors"
             >
               <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
@@ -332,7 +334,7 @@ export function ToolEditClient({ slug }: ToolEditClientProps) {
                 <span>{locale === 'ckb' ? 'بینینی پەڕەی گشتی' : 'View Live'}</span>
               </Link>
               <Link
-                href="/admin?tab=tools"
+                href={adminPath('?tab=tools')}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-parchment font-bold text-xs transition-colors"
               >
                 {locale === 'ckb' ? 'گەڕانەوە بۆ لیستی کەرەستەکان' : 'Back to Tools Table'}
@@ -722,7 +724,7 @@ export function ToolEditClient({ slug }: ToolEditClientProps) {
           {/* Form Actions */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-museum-divider">
             <Link
-              href="/admin?tab=tools"
+              href={adminPath('?tab=tools')}
               className="px-6 py-3 rounded-full bg-white/5 hover:bg-white/10 text-museum-secondary hover:text-parchment text-xs font-bold transition-colors"
             >
               {locale === 'ckb' ? 'پاشگەزبوونەوە' : 'Cancel'}

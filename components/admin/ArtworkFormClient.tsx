@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminPath } from '@/context/AdminPathContext';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
@@ -77,6 +78,7 @@ interface ArtworkFormClientProps {
 export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
   const { artworks, students, tools, addArtwork, updateArtwork, isHydrated } = useArchive();
   const { locale, isRTL } = useLanguage();
+  const { adminPath } = useAdminPath();
 
   const targetArtwork =
     mode === 'edit' && slug
@@ -226,7 +228,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
               {locale === 'ckb' ? 'بەرهەمەکە نەدۆزرایەوە' : 'Artwork Not Found'}
             </h2>
             <Link
-              href="/admin?tab=artworks"
+              href={adminPath('?tab=artworks')}
               className="px-6 py-2.5 rounded-full bg-indigo-600 dark:bg-gold text-white dark:text-obsidian font-bold text-xs"
             >
               {locale === 'ckb' ? 'گەڕانەوە بۆ بەرهەمەکان' : 'Back to Artworks'}
@@ -511,7 +513,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1">
               <Link
-                href="/admin?tab=artworks"
+                href={adminPath('?tab=artworks')}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-gold transition-colors w-fit"
               >
                 {isRTL ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
@@ -1193,7 +1195,7 @@ export function ArtworkFormClient({ mode, slug }: ArtworkFormClientProps) {
             {/* ── Sticky Bottom Save Action Bar ── */}
             <div className="sticky bottom-4 z-30 p-3 sm:p-4 rounded-3xl bg-white dark:bg-[#121629] border border-slate-200 dark:border-white/15 shadow-2xl flex items-center justify-between gap-3">
               <Link
-                href="/admin?tab=artworks"
+                href={adminPath('?tab=artworks')}
                 className="px-4 sm:px-5 py-2.5 rounded-full text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 transition-colors"
               >
                 {locale === 'ckb' ? 'پاشگەزبوونەوە' : 'Cancel'}

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useLanguage } from '@/context/LanguageContext';
 import { useNavigationTransition } from '@/context/NavigationTransitionContext';
+import { useAdminBasePath } from '@/context/AdminPathContext';
 import { Palette, Sparkles, GraduationCap, Building2, Globe, Loader2 } from 'lucide-react';
 
 interface NavDestination {
@@ -28,8 +29,15 @@ export function BottomNav() {
   const { t } = useLanguage();
   const { navigateTo, prefetch, navigatingHref } = useNavigationTransition();
   const pathname = usePathname();
+  const adminBasePath = useAdminBasePath();
 
-  if (pathname?.startsWith('/virtual-tour') || pathname?.startsWith('/admin')) {
+  if (
+    pathname?.startsWith('/virtual-tour') ||
+    pathname === adminBasePath ||
+    pathname?.startsWith(`${adminBasePath}/`) ||
+    pathname === '/admin' ||
+    pathname?.startsWith('/admin/')
+  ) {
     return null;
   }
 

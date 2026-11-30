@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useArchive } from '@/context/ArchiveContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminPath } from '@/context/AdminPathContext';
 import { AdminAuthGuard } from '@/components/admin/AdminAuthGuard';
 import { FileUploadDropzone } from '@/components/admin/FileUploadDropzone';
 import { StudentArtist, StudentAwardItem, StudentContactLink, ContactPlatform } from '@/data/students';
@@ -43,6 +44,7 @@ export default function NewStudentPage() {
   const router = useRouter();
   const { artworks, addStudent } = useArchive();
   const { locale, isRTL } = useLanguage();
+  const { adminPath } = useAdminPath();
 
   const [langTab, setLangTab] = useState<'ckb' | 'ar' | 'en'>('ckb');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -218,7 +220,7 @@ export default function NewStudentPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-museum-divider pb-5">
           <div className="flex flex-col gap-1">
             <Link
-              href="/admin?tab=students"
+              href={adminPath('?tab=students')}
               className="inline-flex items-center gap-2 text-xs text-museum-secondary hover:text-gold transition-colors w-fit mb-2"
             >
               {isRTL ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
@@ -738,7 +740,7 @@ export default function NewStudentPage() {
           {/* Form Actions */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-museum-divider">
             <Link
-              href="/admin?tab=students"
+              href={adminPath('?tab=students')}
               className="px-6 py-3 rounded-full bg-white/5 hover:bg-white/10 text-museum-secondary hover:text-parchment text-xs font-bold transition-colors"
             >
               {locale === 'ckb' ? 'پاشگەزبوونەوە' : 'Cancel'}

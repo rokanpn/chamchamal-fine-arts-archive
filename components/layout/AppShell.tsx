@@ -9,6 +9,7 @@ import { ServiceWorkerRegister } from '../pwa/ServiceWorkerRegister';
 import { OfflineBanner } from '../pwa/OfflineBanner';
 import { InstallPrompt } from '../pwa/InstallPrompt';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAdminBasePath } from '@/context/AdminPathContext';
 
 interface AppShellProps {
   children: ReactNode;
@@ -17,8 +18,13 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { locale, t } = useLanguage();
   const pathname = usePathname();
+  const adminBasePath = useAdminBasePath();
   const isVirtualTour = pathname === '/virtual-tour' || pathname?.startsWith('/virtual-tour');
-  const isAdmin = pathname?.startsWith('/admin');
+  const isAdmin =
+    pathname === adminBasePath ||
+    pathname?.startsWith(`${adminBasePath}/`) ||
+    pathname === '/admin' ||
+    pathname?.startsWith('/admin/');
   const hidePublicChrome = isVirtualTour || isAdmin;
 
   // Defer heavy background animations while the intro splash video is playing
